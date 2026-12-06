@@ -3,6 +3,7 @@ package chain
 
 import (
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -143,4 +144,50 @@ func TestSignTransactionWithWalletRejectsNilTransaction(t *testing.T) {
 	if err == nil {
 		t.Fatal("nil transaction was accepted")
 	}
+}
+
+func TestCreateEncryptedWalletConcurrentNoReplace(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "concurrent-wallet.json")
+
+	const workers = 4
+
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	successCount := 0
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+
+			_, err := CreateEncryptedWallet(
+				filename,
+				accountTestPassword,
+			)
+			if err == nil {
+				mu.Lock()
+				successCount++
+				mu.Unlock()
+			}
+		}()
+	}
+
+	wg.Wait()
+
+	if successCount != 1 {
+		t.Fatalf(
+			"expected exactly one successful creation, got %d",
+			successCount,
+		)
+	}
+
+	keyPair, err := LoadEncryptedWallet(
+		filename,
+		accountTestPassword,
+	)
+	if err != nil {
+		t.Fatalf("wallet file is invalid: %v", err)
+	}
+	defer clear(keyPair.PrivateKey)
 }
