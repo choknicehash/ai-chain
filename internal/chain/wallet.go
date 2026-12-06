@@ -17,16 +17,16 @@ import (
 )
 
 const (
-	walletVersion      = 1
-	walletKDF          = "scrypt"
-	walletN            = 1 << 15
-	walletR            = 8
-	walletP            = 1
-	walletKeySize      = 32
-	walletSaltSize     = 16
-	walletNonceSize    = 12
-	walletMaxFileSize  = 16 * 1024
-	walletGCMTagSize   = 16
+	walletVersion     = 1
+	walletKDF         = "scrypt"
+	walletN           = 1 << 15
+	walletR           = 8
+	walletP           = 1
+	walletKeySize     = 32
+	walletSaltSize    = 16
+	walletNonceSize   = 12
+	walletMaxFileSize = 16 * 1024
+	walletGCMTagSize  = 16
 )
 
 type encryptedWallet struct {
@@ -68,10 +68,17 @@ func validateKeyPair(keyPair *KeyPair) (string, error) {
 	return AddressFromPublicKey(keyPair.PublicKey)
 }
 
-func SaveEncryptedWallet(
+// SaveEncryptedWallet saves an encrypted wallet and permits replacement.
+func SaveEncryptedWallet(filename string, keyPair *KeyPair, password string) error {
+	return saveEncryptedWallet(filename, keyPair, password, false)
+}
+
+// saveEncryptedWallet supports atomic no-replace creation when requested.
+func saveEncryptedWallet(
 	filename string,
 	keyPair *KeyPair,
 	password string,
+	noReplace bool,
 ) error {
 	if filename == "" {
 		return fmt.Errorf("wallet filename is required")
@@ -138,12 +145,10 @@ func SaveEncryptedWallet(
 	if err != nil {
 		return fmt.Errorf("encode wallet: %w", err)
 	}
-
 	if len(data) > walletMaxFileSize {
 		return fmt.Errorf("wallet file exceeds maximum size")
 	}
 
-	
 	dir := filepath.Dir(filename)
 	tempFile, err := os.CreateTemp(dir, ".aichain-wallet-*")
 	if err != nil {
@@ -187,23 +192,16 @@ func SaveEncryptedWallet(
 	}
 
 	return nil
-
-
-func SaveEncryptedWallet(
-	filename string,
-	keyPair *KeyPair,
-	password string,
-) error {
-	return saveEncryptedWallet(filename, keyPair, password, false)
 }
 
-func saveEncryptedWallet(
-	filename string,
-	keyPair *KeyPair,
-	password string,
-	noReplace bool,
-) error {
-
+// LoadEncryptedWallet reads and decrypts a wallet file.
+func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
+	if filename == "" {
+		return nil, fmt.Errorf("wallet filename is required")
+	}
+	if err := validateWalletPassword(password); err != nil {
+		return nil, err
+	}
 
 	file, err := os.Open(filename)
 	if err != nil {
@@ -211,9 +209,7 @@ func saveEncryptedWallet(
 	}
 	defer file.Close()
 
-	data, err := io.ReadAll(
-		io.LimitReader(file, walletMaxFileSize+1),
-	)
+	data, err := io.ReadAll(io.LimitReader(file, walletMaxFileSize+1))
 	if err != nil {
 		return nil, fmt.Errorf("read wallet: %w", err)
 	}
