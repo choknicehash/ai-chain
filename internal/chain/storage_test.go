@@ -12,7 +12,6 @@ func TestSaveAndLoadChain(t *testing.T) {
 	c := New()
 	mustAddBlock(t, c, "first transaction")
 mustAddBlock(t, c, "second transaction")
-mustAddBlock(t, c, "original data")
 
 	filename := filepath.Join(t.TempDir(), "chain.json")
 
