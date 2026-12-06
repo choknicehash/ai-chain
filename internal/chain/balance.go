@@ -15,6 +15,9 @@ func (c *Chain) Balance(address string) (uint64, error) {
 	if strings.TrimSpace(address) == "" {
 		return 0, fmt.Errorf("account address is required")
 	}
+	if address != strings.TrimSpace(address) {
+    return 0, fmt.Errorf("account address has surrounding whitespace")
+}
 
 	if err := c.Validate(); err != nil {
 		return 0, fmt.Errorf("invalid chain: %w", err)
