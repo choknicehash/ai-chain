@@ -34,8 +34,15 @@ func New() *Chain {
 	c.Blocks = append(c.Blocks, genesis)
 	return c
 }
+func (c *Chain) AddBlock(data string) (Block, error) {
+	if c == nil || len(c.Blocks) == 0 {
+		return Block{}, fmt.Errorf("chain has no genesis block")
+	}
 
-func (c *Chain) AddBlock(data string) Block {
+	if err := c.Validate(); err != nil {
+		return Block{}, fmt.Errorf("invalid chain: %w", err)
+	}
+
 	previous := c.Blocks[len(c.Blocks)-1]
 	block := Block{
 		Index:        previous.Index + 1,
@@ -45,8 +52,10 @@ func (c *Chain) AddBlock(data string) Block {
 	}
 	block.Hash = calculateHash(block)
 	c.Blocks = append(c.Blocks, block)
-	return block
+
+	return block, nil
 }
+
 
 func (c *Chain) AddTransactionBlock(
 	transactions []Transaction,
