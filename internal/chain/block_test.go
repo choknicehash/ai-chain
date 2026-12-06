@@ -5,6 +5,7 @@ import "testing"
 
 func TestNewCreatesGenesisBlock(t *testing.T) {
 	c := New()
+
 	if len(c.Blocks) != 1 {
 		t.Fatalf("expected 1 genesis block, got %d", len(c.Blocks))
 	}
@@ -39,5 +40,73 @@ func TestValidateDetectsTampering(t *testing.T) {
 
 	if err := c.Validate(); err == nil {
 		t.Fatal("expected validation to detect tampering")
+	}
+}
+
+func TestAddTransactionBlock(t *testing.T) {
+	c := New()
+
+	txs := []Transaction{
+		{From: "Alice", To: "Bob", Amount: 100},
+		{From: "Bob", To: "Charlie", Amount: 50},
+	}
+
+	block, err := c.AddTransactionBlock(txs)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(block.Transactions) != 2 {
+		t.Fatalf("expected 2 transactions, got %d", len(block.Transactions))
+	}
+
+	if block.PreviousHash != c.Blocks[0].Hash {
+		t.Fatal("transaction block does not link to genesis")
+	}
+
+	if err := c.Validate(); err != nil {
+		t.Fatalf("chain should be valid: %v", err)
+	}
+}
+
+func TestAddTransactionBlockRejectsInvalidTransactions(t *testing.T) {
+	c := New()
+
+	_, err := c.AddTransactionBlock([]Transaction{
+		{From: "Alice", To: "Alice", Amount: 100},
+	})
+
+	if err == nil {
+		t.Fatal("expected invalid transaction to be rejected")
+	}
+
+	if len(c.Blocks) != 1 {
+		t.Fatal("invalid transaction should not add a block")
+	}
+}
+
+func TestAddTransactionBlockRejectsEmptyList(t *testing.T) {
+	c := New()
+
+	_, err := c.AddTransactionBlock(nil)
+	if err == nil {
+		t.Fatal("expected empty transaction list to be rejected")
+	}
+}
+
+func TestValidateDetectsTransactionTampering(t *testing.T) {
+	c := New()
+
+	_, err := c.AddTransactionBlock([]Transaction{
+		{From: "Alice", To: "Bob", Amount: 100},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	c.Blocks[1].Transactions[0].Amount = 999
+
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected validation to detect transaction tampering")
 	}
 }
