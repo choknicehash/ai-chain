@@ -118,3 +118,25 @@ func TestLoadRejectsRehashedGenesisTampering(t *testing.T) {
 		t.Fatal("expected loader to reject rehashed genesis tampering")
 	}
 }
+
+func TestSaveRejectsNilChain(t *testing.T) {
+	var c *Chain
+
+	if err := c.SaveToFile("nil-chain.json"); err == nil {
+		t.Fatal("expected nil chain to be rejected")
+	}
+}
+
+func TestSaveRejectsEmptyFilename(t *testing.T) {
+	c := New()
+
+	if err := c.SaveToFile(""); err == nil {
+		t.Fatal("expected empty filename to be rejected")
+	}
+}
+
+func TestLoadRejectsEmptyFilename(t *testing.T) {
+	if _, err := LoadFromFile(""); err == nil {
+		t.Fatal("expected empty filename to be rejected")
+	}
+}
