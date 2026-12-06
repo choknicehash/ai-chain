@@ -14,9 +14,6 @@ type Transaction struct {
 
 func (t Transaction) Validate() error {
 	if strings.TrimSpace(t.From) == "" {
-		
-func (t Transaction) Validate() error {
-	if strings.TrimSpace(t.From) == "" {
 		return fmt.Errorf("transaction sender is required")
 	}
 
@@ -41,6 +38,4 @@ func (t Transaction) Validate() error {
 	}
 
 	return nil
-}
-
 }
