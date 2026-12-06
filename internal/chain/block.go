@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -58,6 +59,15 @@ func (c *Chain) AddTransactionBlock(
 		return Block{}, fmt.Errorf("transaction list cannot be empty")
 	}
 
+	if err := c.Validate(); err != nil {
+		return Block{}, fmt.Errorf("invalid chain: %w", err)
+	}
+
+	balances, err := c.calculateBalances()
+	if err != nil {
+		return Block{}, fmt.Errorf("cannot calculate balances: %w", err)
+	}
+
 	for i, tx := range transactions {
 		if err := tx.Validate(); err != nil {
 			return Block{}, fmt.Errorf(
@@ -66,7 +76,44 @@ func (c *Chain) AddTransactionBlock(
 				err,
 			)
 		}
+
+		if tx.From != "Faucet" {
+			if balances[tx.From] < tx.Amount {
+				return Block{}, fmt.Errorf(
+					"transaction %d: insufficient balance for %s",
+					i,
+					tx.From,
+				)
+			}
+			balances[tx.From] -= tx.Amount
+		}
+
+		if math.MaxUint64-balances[tx.To] < tx.Amount {
+			return Block{}, fmt.Errorf(
+				"transaction %d: balance overflow for %s",
+				i,
+				tx.To,
+			)
+		}
+
+		balances[tx.To] += tx.Amount
 	}
+
+	previous := c.Blocks[len(c.Blocks)-1]
+
+	block := Block{
+		Index:        previous.Index + 1,
+		Timestamp:    time.Now().UTC(),
+		Data:         "Transaction block",
+		Transactions: append([]Transaction(nil), transactions...),
+		PreviousHash: previous.Hash,
+	}
+
+	block.Hash = calculateHash(block)
+	c.Blocks = append(c.Blocks, block)
+
+	return block, nil
+}
 
 	previous := c.Blocks[len(c.Blocks)-1]
 
