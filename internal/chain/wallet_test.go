@@ -4,23 +4,39 @@ package chain
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestEncryptedWalletSaveAndLoad(t *testing.T) {
+const testWalletPassword = "StrongWalletPassword2026!"
+
+func createTestWallet(t *testing.T) (*KeyPair, string) {
+	t.Helper()
+
 	keyPair, err := GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	filename := filepath.Join(t.TempDir(), "wallet.json")
-	password := "StrongWalletPassword2026!"
+	return keyPair, filename
+}
 
-	if err := SaveEncryptedWallet(filename, keyPair, password); err != nil {
+func TestEncryptedWalletSaveAndLoad(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(
+		filename,
+		keyPair,
+		testWalletPassword,
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	loaded, err := LoadEncryptedWallet(filename, password)
+	loaded, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,41 +51,31 @@ func TestEncryptedWalletSaveAndLoad(t *testing.T) {
 }
 
 func TestEncryptedWalletRejectsWrongPassword(t *testing.T) {
-	keyPair, err := GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	filename := filepath.Join(t.TempDir(), "wallet.json")
+	keyPair, filename := createTestWallet(t)
 
 	if err := SaveEncryptedWallet(
 		filename,
 		keyPair,
-		"CorrectPassword2026!",
+		testWalletPassword,
 	); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := LoadEncryptedWallet(
 		filename,
-		"IncorrectPassword2026!",
+		"IncorrectWalletPassword2026!",
 	); err == nil {
 		t.Fatal("wallet accepted an incorrect password")
 	}
 }
 
 func TestEncryptedWalletRejectsTampering(t *testing.T) {
-	keyPair, err := GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	filename := filepath.Join(t.TempDir(), "wallet.json")
+	keyPair, filename := createTestWallet(t)
 
 	if err := SaveEncryptedWallet(
 		filename,
 		keyPair,
-		"StrongWalletPassword2026!",
+		testWalletPassword,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -87,19 +93,14 @@ func TestEncryptedWalletRejectsTampering(t *testing.T) {
 
 	if _, err := LoadEncryptedWallet(
 		filename,
-		"StrongWalletPassword2026!",
+		testWalletPassword,
 	); err == nil {
 		t.Fatal("tampered wallet was accepted")
 	}
 }
 
 func TestEncryptedWalletRejectsShortPassword(t *testing.T) {
-	keyPair, err := GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	filename := filepath.Join(t.TempDir(), "wallet.json")
+	keyPair, filename := createTestWallet(t)
 
 	if err := SaveEncryptedWallet(
 		filename,
@@ -111,17 +112,12 @@ func TestEncryptedWalletRejectsShortPassword(t *testing.T) {
 }
 
 func TestEncryptedWalletUsesRestrictedPermissions(t *testing.T) {
-	keyPair, err := GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	filename := filepath.Join(t.TempDir(), "wallet.json")
+	keyPair, filename := createTestWallet(t)
 
 	if err := SaveEncryptedWallet(
 		filename,
 		keyPair,
-		"StrongWalletPassword2026!",
+		testWalletPassword,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -139,3 +135,98 @@ func TestEncryptedWalletUsesRestrictedPermissions(t *testing.T) {
 	}
 }
 
+func TestEncryptedWalletRejectsOversizedFile(t *testing.T) {
+	_, filename := createTestWallet(t)
+
+	data := strings.Repeat("A", walletMaxFileSize+1)
+	if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("oversized wallet file was accepted")
+	}
+}
+
+func TestEncryptedWalletRejectsUnknownJSONField(t *testing.T) {
+	_, filename := createTestWallet(t)
+
+	data := `{
+		"version": 1,
+		"kdf": "scrypt",
+		"address": "aic_test",
+		"salt": "AAAAAAAAAAAAAAAAAAAAAA==",
+		"nonce": "AAAAAAAAAAAAAAAA",
+		"ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		"unexpected": true
+	}`
+
+	if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet with unknown JSON field was accepted")
+	}
+}
+
+func TestEncryptedWalletRejectsTrailingJSON(t *testing.T) {
+	_, filename := createTestWallet(t)
+
+	data := `{} {}`
+
+	if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet with trailing JSON was accepted")
+	}
+}
+
+func TestEncryptedWalletRejectsMismatchedKeyPair(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
+
+	otherKeyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	keyPair.PublicKey = otherKeyPair.PublicKey
+
+	if err := SaveEncryptedWallet(
+		filename,
+		keyPair,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet accepted mismatched public and private keys")
+	}
+}
+
+func TestEncryptedWalletRejectsEmptyFilename(t *testing.T) {
+	keyPair, _ := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(
+		"",
+		keyPair,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet accepted empty filename")
+	}
+
+	if _, err := LoadEncryptedWallet(
+		"",
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet loader accepted empty filename")
+	}
+}
