@@ -281,3 +281,32 @@ func TestAddBlockDoesNotModifyInvalidChain(t *testing.T) {
 		t.Fatal("chain hash was modified")
 	}
 }
+func TestAddTransactionBlockDoesNotModifyInvalidChain(t *testing.T) {
+	c := New()
+
+	// ทำให้ Genesis Block ไม่ถูกต้อง
+	c.Blocks[0].Data = "tampered genesis"
+	originalData := c.Blocks[0].Data
+	originalHash := c.Blocks[0].Hash
+
+	transactions := []Transaction{
+		{From: "Faucet", To: "Alice", Amount: 100},
+	}
+
+	_, err := c.AddTransactionBlock(transactions)
+	if err == nil {
+		t.Fatal("expected invalid chain to be rejected")
+	}
+
+	if len(c.Blocks) != 1 {
+		t.Fatalf("expected chain to remain unchanged, got %d blocks", len(c.Blocks))
+	}
+
+	if c.Blocks[0].Data != originalData {
+		t.Fatal("chain data was modified")
+	}
+
+	if c.Blocks[0].Hash != originalHash {
+		t.Fatal("chain hash was modified")
+	}
+}
