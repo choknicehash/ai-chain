@@ -176,3 +176,28 @@ func TestCalculateBalancesProcessesTransactionsInOrder(t *testing.T) {
 		t.Errorf("Charlie balance = %d, want 20", balances["Charlie"])
 	}
 }
+func TestCalculateBalancesRejectsSpendBeforeReceive(t *testing.T) {
+	c := New()
+
+	_, err := c.AddTransactionBlock([]Transaction{
+		{From: "Faucet", To: "Alice", Amount: 100},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	blocksBefore := len(c.Blocks)
+
+	_, err = c.AddTransactionBlock([]Transaction{
+		{From: "Bob", To: "Charlie", Amount: 20},
+		{From: "Alice", To: "Bob", Amount: 60},
+	})
+
+	if err == nil {
+		t.Fatal("expected spending before receiving to be rejected")
+	}
+
+	if len(c.Blocks) != blocksBefore {
+		t.Fatal("chain changed after rejected transaction")
+	}
+}
