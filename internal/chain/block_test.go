@@ -199,3 +199,13 @@ func TestValidateDetectsGenesisTampering(t *testing.T) {
 		t.Fatal("expected validation to detect genesis tampering")
 	}
 }
+func TestValidateRejectsRehashedGenesisTampering(t *testing.T) {
+    c := New()
+
+    c.Blocks[0].Data = "tampered genesis"
+    c.Blocks[0].Hash = calculateHash(c.Blocks[0])
+
+    if err := c.Validate(); err == nil {
+        t.Fatal("expected validation to reject rehashed genesis tampering")
+    }
+}
