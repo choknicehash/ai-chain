@@ -3,20 +3,17 @@ package chain
 
 import (
 	"fmt"
-	"os"
 )
 
 // CreateEncryptedWallet generates a new key pair and saves it encrypted.
-// It refuses to create a wallet at a path that already exists.
+// It atomically refuses to replace an existing wallet file.
 func CreateEncryptedWallet(filename, password string) (string, error) {
 	if filename == "" {
 		return "", fmt.Errorf("wallet filename is required")
 	}
 
-	if _, err := os.Lstat(filename); err == nil {
-		return "", fmt.Errorf("wallet file already exists")
-	} else if !os.IsNotExist(err) {
-		return "", fmt.Errorf("check wallet path: %w", err)
+	if err := validateWalletPassword(password); err != nil {
+		return "", err
 	}
 
 	keyPair, err := GenerateKeyPair()
@@ -30,15 +27,15 @@ func CreateEncryptedWallet(filename, password string) (string, error) {
 		return "", err
 	}
 
-	if err := SaveEncryptedWallet(filename, keyPair, password); err != nil {
+	if err := saveEncryptedWallet(filename, keyPair, password, true); err != nil {
 		return "", err
 	}
 
 	return address, nil
 }
 
-// SignTransactionWithWallet decrypts a wallet, signs one transaction
-// for the specified chain, and clears the private key from memory afterward.
+// SignTransactionWithWallet decrypts a wallet, signs one transaction,
+// and clears the private key from memory afterward.
 func SignTransactionWithWallet(
 	filename string,
 	password string,
