@@ -114,13 +114,6 @@ func (c *Chain) AddTransactionBlock(
 
 	return block, nil
 }
-
-	
-
-	block.Hash = calculateHash(block)
-	c.Blocks = append(c.Blocks, block)
-
-	return block, nil
 }
 
 func (c *Chain) Validate() error {
