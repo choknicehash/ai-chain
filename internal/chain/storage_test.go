@@ -1,0 +1,51 @@
+
+package chain
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestSaveAndLoadChain(t *testing.T) {
+	c := New()
+	c.AddBlock("first transaction")
+	c.AddBlock("second transaction")
+
+	filename := filepath.Join(t.TempDir(), "chain.json")
+
+	if err := c.SaveToFile(filename); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, err := LoadFromFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(loaded.Blocks) != len(c.Blocks) {
+		t.Fatal("block count does not match")
+	}
+
+	if err := loaded.Validate(); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := range c.Blocks {
+		if loaded.Blocks[i].Hash != c.Blocks[i].Hash {
+			t.Fatalf("block %d hash changed", i)
+		}
+	}
+}
+
+func TestLoadInvalidFile(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "invalid.json")
+
+	if err := os.WriteFile(filename, []byte("invalid json"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(filename); err == nil {
+		t.Fatal("expected error for invalid JSON")
+	}
+}
