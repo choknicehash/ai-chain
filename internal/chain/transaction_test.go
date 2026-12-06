@@ -1,7 +1,9 @@
 
 package chain
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestTransactionValidate(t *testing.T) {
 	tests := []struct {
@@ -12,16 +14,15 @@ func TestTransactionValidate(t *testing.T) {
 		{
 			name: "valid transaction",
 			tx: Transaction{
-				From: "Alice",
-				To: "Bob",
+				From:   "Alice",
+				To:     "Bob",
 				Amount: 100,
 			},
-			wantErr: false,
 		},
 		{
 			name: "missing sender",
 			tx: Transaction{
-				To: "Bob",
+				To:     "Bob",
 				Amount: 100,
 			},
 			wantErr: true,
@@ -29,7 +30,7 @@ func TestTransactionValidate(t *testing.T) {
 		{
 			name: "missing receiver",
 			tx: Transaction{
-				From: "Alice",
+				From:   "Alice",
 				Amount: 100,
 			},
 			wantErr: true,
@@ -37,8 +38,8 @@ func TestTransactionValidate(t *testing.T) {
 		{
 			name: "same sender and receiver",
 			tx: Transaction{
-				From: "Alice",
-				To: "Alice",
+				From:   "Alice",
+				To:     "Alice",
 				Amount: 100,
 			},
 			wantErr: true,
@@ -46,8 +47,8 @@ func TestTransactionValidate(t *testing.T) {
 		{
 			name: "sender has surrounding whitespace",
 			tx: Transaction{
-				From: " Alice ",
-				To: "Bob",
+				From:   " Alice ",
+				To:     "Bob",
 				Amount: 100,
 			},
 			wantErr: true,
@@ -55,8 +56,8 @@ func TestTransactionValidate(t *testing.T) {
 		{
 			name: "receiver has surrounding whitespace",
 			tx: Transaction{
-				From: "Alice",
-				To: " Bob ",
+				From:   "Alice",
+				To:     " Bob ",
 				Amount: 100,
 			},
 			wantErr: true,
@@ -64,8 +65,8 @@ func TestTransactionValidate(t *testing.T) {
 		{
 			name: "zero amount",
 			tx: Transaction{
-				From: "Alice",
-				To: "Bob",
+				From:   "Alice",
+				To:     "Bob",
 				Amount: 0,
 			},
 			wantErr: true,
@@ -84,5 +85,143 @@ func TestTransactionValidate(t *testing.T) {
 				t.Fatalf("unexpected validation error: %v", err)
 			}
 		})
+	}
+}
+
+func createSignedTestTransaction(t *testing.T) (Transaction, *KeyPair) {
+	t.Helper()
+
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := Transaction{
+		To:     "Bob",
+		Amount: 100,
+	}
+
+	if err := tx.Sign(keyPair); err != nil {
+		t.Fatal(err)
+	}
+
+	return tx, keyPair
+}
+
+func TestTransactionSignDerivesSenderAddress(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := Transaction{
+		To:     "Bob",
+		Amount: 100,
+	}
+
+	if err := tx.Sign(keyPair); err != nil {
+		t.Fatal(err)
+	}
+
+	expectedAddress, err := AddressFromPublicKey(keyPair.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if tx.From != expectedAddress {
+		t.Fatalf(
+			"unexpected sender address: got %q, want %q",
+			tx.From,
+			expectedAddress,
+		)
+	}
+}
+
+func TestTransactionVerifyAuthorization(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	if err := tx.VerifyAuthorization(); err != nil {
+		t.Fatalf("valid transaction authorization was rejected: %v", err)
+	}
+}
+
+func TestTransactionRejectsTamperedReceiver(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	tx.To = "Charlie"
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("transaction with tampered receiver was accepted")
+	}
+}
+
+func TestTransactionRejectsTamperedAmount(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	tx.Amount++
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("transaction with tampered amount was accepted")
+	}
+}
+
+func TestTransactionRejectsTamperedSender(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	tx.From = "aic_fake_address"
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("transaction with tampered sender was accepted")
+	}
+}
+
+func TestTransactionRejectsAnotherPublicKey(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	anotherKeyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx.PublicKey = anotherKeyPair.PublicKey
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("transaction with another public key was accepted")
+	}
+}
+
+func TestTransactionRejectsInvalidSignature(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	tx.Signature[0] ^= 0xff
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("transaction with invalid signature was accepted")
+	}
+}
+
+func TestTransactionSignDoesNotMutateOnFailure(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := Transaction{
+		To:     "",
+		Amount: 100,
+	}
+
+	original := tx
+
+	if err := tx.Sign(keyPair); err == nil {
+		t.Fatal("expected signing to fail")
+	}
+
+	if tx.From != original.From ||
+		tx.To != original.To ||
+		tx.Amount != original.Amount ||
+		len(tx.PublicKey) != 0 ||
+		len(tx.Signature) != 0 {
+		t.Fatal("transaction was modified after signing failed")
 	}
 }
