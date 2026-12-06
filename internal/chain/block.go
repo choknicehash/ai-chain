@@ -114,7 +114,6 @@ func (c *Chain) AddTransactionBlock(
 
 	return block, nil
 }
-}
 
 func (c *Chain) Validate() error {
 	if len(c.Blocks) == 0 {
