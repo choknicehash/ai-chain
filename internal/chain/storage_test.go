@@ -96,3 +96,25 @@ func TestLoadRejectsEmptyChain(t *testing.T) {
 		t.Fatal("expected empty chain to be rejected")
 	}
 }
+
+func TestLoadRejectsRehashedGenesisTampering(t *testing.T) {
+	c := New()
+
+	c.Blocks[0].Data = "tampered genesis"
+	c.Blocks[0].Hash = calculateHash(c.Blocks[0])
+
+	data, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	filename := filepath.Join(t.TempDir(), "tampered-genesis.json")
+
+	if err := os.WriteFile(filename, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(filename); err == nil {
+		t.Fatal("expected loader to reject rehashed genesis tampering")
+	}
+}
