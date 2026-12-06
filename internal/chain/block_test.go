@@ -47,6 +47,7 @@ func TestAddTransactionBlock(t *testing.T) {
 	c := New()
 
 	txs := []Transaction{
+		{From: "Faucet", To: "Alice", Amount: 100},
 		{From: "Alice", To: "Bob", Amount: 100},
 		{From: "Bob", To: "Charlie", Amount: 50},
 	}
@@ -56,8 +57,8 @@ func TestAddTransactionBlock(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(block.Transactions) != 2 {
-		t.Fatalf("expected 2 transactions, got %d", len(block.Transactions))
+	if len(block.Transactions) != 3 {
+		t.Fatalf("expected 3 transactions, got %d", len(block.Transactions))
 	}
 
 	if block.PreviousHash != c.Blocks[0].Hash {
@@ -98,13 +99,14 @@ func TestValidateDetectsTransactionTampering(t *testing.T) {
 	c := New()
 
 	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Alice", To: "Bob", Amount: 100},
+		{From: "Faucet", To: "Alice", Amount: 100},
+		{From: "Alice", To: "Bob", Amount: 50},
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	c.Blocks[1].Transactions[0].Amount = 999
+	c.Blocks[1].Transactions[1].Amount = 999
 
 	if err := c.Validate(); err == nil {
 		t.Fatal("expected validation to detect transaction tampering")
