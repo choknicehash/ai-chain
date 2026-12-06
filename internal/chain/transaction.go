@@ -2,14 +2,18 @@
 package chain
 
 import (
+	"crypto/ed25519"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
 
 type Transaction struct {
-	From   string `json:"from"`
-	To     string `json:"to"`
-	Amount uint64 `json:"amount"`
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Amount    uint64 `json:"amount"`
+	PublicKey []byte `json:"public_key,omitempty"`
+	Signature []byte `json:"signature,omitempty"`
 }
 
 func (t Transaction) Validate() error {
@@ -35,6 +39,86 @@ func (t Transaction) Validate() error {
 
 	if t.Amount == 0 {
 		return fmt.Errorf("transaction amount must be greater than zero")
+	}
+
+	return nil
+}
+
+func (t Transaction) signingPayload() ([]byte, error) {
+	payload := struct {
+		Domain string `json:"domain"`
+		From   string `json:"from"`
+		To     string `json:"to"`
+		Amount uint64 `json:"amount"`
+	}{
+		Domain: "AI-CHAIN-TRANSACTION-V1",
+		From:   t.From,
+		To:     t.To,
+		Amount: t.Amount,
+	}
+
+	return json.Marshal(payload)
+}
+
+func (t *Transaction) Sign(keyPair *KeyPair) error {
+	if t == nil {
+		return fmt.Errorf("transaction is nil")
+	}
+
+	if keyPair == nil {
+		return fmt.Errorf("key pair is nil")
+	}
+
+	if err := t.Validate(); err != nil {
+		return err
+	}
+
+	address, err := AddressFromPublicKey(keyPair.PublicKey)
+	if err != nil {
+		return err
+	}
+
+	t.From = address
+	t.PublicKey = append(ed25519.PublicKey(nil), keyPair.PublicKey...)
+
+	payload, err := t.signingPayload()
+	if err != nil {
+		return err
+	}
+
+	signature, err := keyPair.Sign(payload)
+	if err != nil {
+		return err
+	}
+
+	t.Signature = signature
+
+	return nil
+}
+
+func (t Transaction) VerifyAuthorization() error {
+	if err := t.Validate(); err != nil {
+		return err
+	}
+
+	publicKey := ed25519.PublicKey(t.PublicKey)
+
+	address, err := AddressFromPublicKey(publicKey)
+	if err != nil {
+		return err
+	}
+
+	if address != t.From {
+		return fmt.Errorf("transaction sender does not match public key")
+	}
+
+	payload, err := t.signingPayload()
+	if err != nil {
+		return err
+	}
+
+	if !VerifySignature(publicKey, payload, t.Signature) {
+		return fmt.Errorf("invalid transaction signature")
 	}
 
 	return nil
