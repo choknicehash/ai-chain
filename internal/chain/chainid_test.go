@@ -118,11 +118,14 @@ func TestBlockHashIncludesChainID(t *testing.T) {
 
 	originalHash := c.Blocks[0].Hash
 
-	c.Blocks[0].ChainID = "ai-chain-testnet-v1"
+	modifiedBlock := c.Blocks[0]
+	modifiedBlock.ChainID = "ai-chain-testnet-v1"
 
-	if c.Blocks[0].Hash == originalHash {
+	if calculateHash(modifiedBlock) == originalHash {
 		t.Fatal("block hash did not change after chain ID changed")
 	}
+
+	c.Blocks[0].ChainID = modifiedBlock.ChainID
 
 	if err := c.Validate(); err == nil {
 		t.Fatal("chain with changed genesis chain ID should be rejected")
@@ -148,4 +151,3 @@ func TestBlocksUseChainID(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-
