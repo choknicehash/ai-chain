@@ -4,26 +4,24 @@ package chain
 import "testing"
 
 func TestBalance(t *testing.T) {
-	c := New()
+	aliceKey, alice := newTestWallet(t)
+	bobKey, bob := newTestWallet(t)
+	_, charlie := newTestWallet(t)
 
-	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	})
+	c, err := NewWithAllocations(map[string]uint64{alice: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = c.AddTransactionBlock([]Transaction{
-		{From: "Alice", To: "Bob", Amount: 30},
-	})
-	if err != nil {
+	if _, err := c.AddTransactionBlock([]Transaction{
+		signedTestTx(t, aliceKey, bob, 30),
+	}); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = c.AddTransactionBlock([]Transaction{
-		{From: "Bob", To: "Charlie", Amount: 10},
-	})
-	if err != nil {
+	if _, err := c.AddTransactionBlock([]Transaction{
+		signedTestTx(t, bobKey, charlie, 10),
+	}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -31,69 +29,55 @@ func TestBalance(t *testing.T) {
 		address string
 		want    uint64
 	}{
-		{"Alice", 70},
-		{"Bob", 20},
-		{"Charlie", 10},
-		{"Unknown", 0},
+		{alice, 70},
+		{bob, 20},
+		{charlie, 10},
+		{"unknown-address", 0},
 	}
 
 	for _, test := range tests {
 		got, err := c.Balance(test.address)
 		if err != nil {
-			t.Fatalf("Balance(%s) error: %v", test.address, err)
+			t.Fatalf("Balance(%s): %v", test.address, err)
 		}
-
 		if got != test.want {
-			t.Errorf(
-				"Balance(%s) = %d, want %d",
-				test.address,
-				got,
-				test.want,
-			)
+			t.Errorf("Balance(%s) = %d, want %d", test.address, got, test.want)
 		}
 	}
 }
 
-func TestBalanceRejectsEmptyAddress(t *testing.T) {
+func TestBalanceRejectsInvalidInput(t *testing.T) {
 	c := New()
 
-	_, err := c.Balance("")
-	if err == nil {
-		t.Fatal("expected error for empty address")
+	if _, err := c.Balance(""); err == nil {
+		t.Fatal("expected empty address error")
+	}
+	if _, err := c.Balance(" Alice "); err == nil {
+		t.Fatal("expected whitespace address error")
+	}
+
+	var nilChain *Chain
+	if _, err := nilChain.Balance("Alice"); err == nil {
+		t.Fatal("expected nil chain error")
 	}
 }
 
-func TestBalanceRejectsNilChain(t *testing.T) {
-	var c *Chain
-
-	_, err := c.Balance("Alice")
-	if err == nil {
-		t.Fatal("expected error for nil chain")
-	}
-}
 func TestBalanceRejectsTamperedChain(t *testing.T) {
-	c := New()
+	aliceKey, alice := newTestWallet(t)
+	_, bob := newTestWallet(t)
 
-	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	})
+	c, err := NewWithAllocations(map[string]uint64{alice: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	c.Blocks[1].Transactions[0].Amount = 200
-
-	_, err = c.Balance("Alice")
-	if err == nil {
-		t.Fatal("expected balance to reject tampered chain")
+	if _, err := c.AddTransactionBlock([]Transaction{
+		signedTestTx(t, aliceKey, bob, 10),
+	}); err != nil {
+		t.Fatal(err)
 	}
-}
 
-func TestBalanceRejectsAddressSurroundingWhitespace(t *testing.T) {
-	c := New()
-
-	_, err := c.Balance(" Alice ")
-	if err == nil {
-		t.Fatal("expected error for address with surrounding whitespace")
+	c.Blocks[1].Transactions[0].Amount = 20
+	if _, err := c.Balance(alice); err == nil {
+		t.Fatal("expected balance to reject tampered chain")
 	}
 }
