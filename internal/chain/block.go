@@ -115,15 +115,7 @@ func (c *Chain) AddTransactionBlock(
 	return block, nil
 }
 
-	previous := c.Blocks[len(c.Blocks)-1]
-
-	block := Block{
-		Index:        previous.Index + 1,
-		Timestamp:    time.Now().UTC(),
-		Data:         "Transaction block",
-		Transactions: append([]Transaction(nil), transactions...),
-		PreviousHash: previous.Hash,
-	}
+	
 
 	block.Hash = calculateHash(block)
 	c.Blocks = append(c.Blocks, block)
