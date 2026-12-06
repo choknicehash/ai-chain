@@ -114,3 +114,31 @@ func TestAddTransactionBlockRejectsBalanceOverflow(t *testing.T) {
 	}
 }
 
+func TestCalculateBalancesRejectsMalformedTransaction(t *testing.T) {
+	c := New()
+
+	c.Blocks[0].Transactions = append(
+		c.Blocks[0].Transactions,
+		Transaction{
+			From:   "Faucet",
+			To:     "Alice",
+			Amount: 10,
+		},
+		Transaction{
+			From:   " Alice ",
+			To:     "Bob",
+			Amount: 1,
+		},
+	)
+
+	balances, err := c.calculateBalances()
+
+	if err == nil {
+		t.Fatal("expected malformed transaction to be rejected")
+	}
+
+	if balances != nil {
+		t.Fatal("expected nil balances after invalid transaction")
+	}
+}
+
