@@ -110,7 +110,7 @@ func TestAddTransactionBlockRejectsBalanceOverflow(t *testing.T) {
 	}
 
 	if balances["Alice"] != math.MaxUint64 {
-		t.Fatalf("expected Alice balance %d, got %d", math.MaxUint64, balances["Alice"])
+		t.Errorf("expected Alice balance %d, got %d", uint64(math.MaxUint64), balances["Alice"])
 	}
 }
 
