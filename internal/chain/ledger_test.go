@@ -44,16 +44,29 @@ func TestCalculateBalancesRejectsOverspending(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
+	blocksBefore := len(c.Blocks)
+
 	_, err = c.AddTransactionBlock([]Transaction{
 		{From: "Alice", To: "Bob", Amount: 150},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if err == nil {
+		t.Fatal("expected overspending transaction to be rejected")
 	}
 
-	_, err = c.calculateBalances()
-	if err == nil {
-		t.Fatal("expected overspending to be rejected")
+	if len(c.Blocks) != blocksBefore {
+		t.Fatal("chain changed after rejected transaction")
+	}
+
+	balances, err := c.calculateBalances()
+	if err != nil {
+		t.Fatalf("unexpected balance calculation error: %v", err)
+	}
+
+	if balances["Alice"] != 100 {
+		t.Fatalf("expected Alice balance 100, got %d", balances["Alice"])
+	}
+	if balances["Bob"] != 0 {
+		t.Fatalf("expected Bob balance 0, got %d", balances["Bob"])
 	}
 }
 
