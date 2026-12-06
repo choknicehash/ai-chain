@@ -189,3 +189,13 @@ func TestNextBlockIndexAtMaximumMinusOne(t *testing.T) {
 		t.Fatalf("expected %d, got %d", math.MaxInt, got)
 	}
 }
+
+func TestValidateDetectsGenesisTampering(t *testing.T) {
+	c := New()
+
+	c.Blocks[0].Data = "tampered genesis"
+
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected validation to detect genesis tampering")
+	}
+}
