@@ -170,3 +170,22 @@ func TestAddBlockRejectsEmptyChain(t *testing.T) {
         t.Fatal("expected empty chain to be rejected")
     }
 }
+
+func TestNextBlockIndexRejectsOverflow(t *testing.T) {
+	_, err := nextBlockIndex(math.MaxInt)
+
+	if err == nil {
+		t.Fatal("expected block index overflow to be rejected")
+	}
+}
+
+func TestNextBlockIndexAtMaximumMinusOne(t *testing.T) {
+	got, err := nextBlockIndex(math.MaxInt - 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if got != math.MaxInt {
+		t.Fatalf("expected %d, got %d", math.MaxInt, got)
+	}
+}
