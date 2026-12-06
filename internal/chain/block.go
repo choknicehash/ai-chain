@@ -52,7 +52,7 @@ func (c *Chain) AddBlock(data string) (Block, error) {
 
 	previous := c.Blocks[len(c.Blocks)-1]
 	block := Block{
-		Index: nextIndex, err := nextBlockIndex(previous.Index)
+		 nextIndex, err := nextBlockIndex(previous.Index)
 if err != nil {
     return Block{}, err
 }
