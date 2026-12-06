@@ -1,7 +1,10 @@
 
 package chain
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestCalculateBalances(t *testing.T) {
 	c := New()
@@ -78,3 +81,36 @@ func TestCalculateBalancesRejectsNilChain(t *testing.T) {
 		t.Fatal("expected nil chain to be rejected")
 	}
 }
+func TestAddTransactionBlockRejectsBalanceOverflow(t *testing.T) {
+	c := New()
+
+	_, err := c.AddTransactionBlock([]Transaction{
+		{From: "Faucet", To: "Alice", Amount: math.MaxUint64},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	blocksBefore := len(c.Blocks)
+
+	_, err = c.AddTransactionBlock([]Transaction{
+		{From: "Faucet", To: "Alice", Amount: 1},
+	})
+	if err == nil {
+		t.Fatal("expected balance overflow to be rejected")
+	}
+
+	if len(c.Blocks) != blocksBefore {
+		t.Fatal("chain changed after rejected overflow transaction")
+	}
+
+	balances, err := c.calculateBalances()
+	if err != nil {
+		t.Fatalf("unexpected balance calculation error: %v", err)
+	}
+
+	if balances["Alice"] != math.MaxUint64 {
+		t.Fatalf("expected Alice balance %d, got %d", math.MaxUint64, balances["Alice"])
+	}
+}
+
