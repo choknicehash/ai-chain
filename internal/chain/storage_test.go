@@ -49,3 +49,18 @@ func TestLoadInvalidFile(t *testing.T) {
 		t.Fatal("expected error for invalid JSON")
 	}
 }
+func TestSaveRejectsInvalidChain(t *testing.T) {
+	c := New()
+	c.AddBlock("original data")
+	c.Blocks[1].Data = "tampered data"
+
+	filename := filepath.Join(t.TempDir(), "invalid-chain.json")
+
+	if err := c.SaveToFile(filename); err == nil {
+		t.Fatal("expected invalid chain to be rejected")
+	}
+
+	if _, err := os.Stat(filename); !os.IsNotExist(err) {
+		t.Fatal("invalid chain file should not be created")
+	}
+}
