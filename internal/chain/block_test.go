@@ -209,3 +209,28 @@ func TestValidateRejectsRehashedGenesisTampering(t *testing.T) {
         t.Fatal("expected validation to reject rehashed genesis tampering")
     }
 }
+
+func TestAddTransactionBlockCopiesTransactions(t *testing.T) {
+	c := New()
+
+	transactions := []Transaction{
+		{From: "Faucet", To: "Alice", Amount: 100},
+	}
+
+	_, err := c.AddTransactionBlock(transactions)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// เปลี่ยนข้อมูลต้นฉบับหลังจากเพิ่ม Block แล้ว
+	transactions[0].Amount = 999
+
+	// ข้อมูลใน Block ต้องไม่เปลี่ยนตาม
+	if c.Blocks[1].Transactions[0].Amount != 100 {
+		t.Fatal("block transactions were changed through the original slice")
+	}
+
+	if err := c.Validate(); err != nil {
+		t.Fatalf("chain should remain valid: %v", err)
+	}
+}
