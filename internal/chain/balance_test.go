@@ -71,3 +71,20 @@ func TestBalanceRejectsNilChain(t *testing.T) {
 		t.Fatal("expected error for nil chain")
 	}
 }
+func TestBalanceRejectsTamperedChain(t *testing.T) {
+	c := New()
+
+	_, err := c.AddTransactionBlock([]Transaction{
+		{From: "Faucet", To: "Alice", Amount: 100},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c.Blocks[1].Transactions[0].Amount = 200
+
+	_, err = c.Balance("Alice")
+	if err == nil {
+		t.Fatal("expected balance to reject tampered chain")
+	}
+}
