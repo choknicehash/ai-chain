@@ -52,7 +52,7 @@ func TestLoadInvalidFile(t *testing.T) {
 }
 func TestSaveRejectsInvalidChain(t *testing.T) {
 	c := New()
-	c.AddBlock("original data")
+	mustAddBlock(t, c, "original data")
 	c.Blocks[1].Data = "tampered data"
 
 	filename := filepath.Join(t.TempDir(), "invalid-chain.json")
