@@ -70,7 +70,8 @@ func trimSpace(value string) string {
 }
 
 func isSpace(value byte) bool {
-	return value == ' ' || value == '\t' || value == '\n' || value == '\r'
+	return value == ' ' || value == '\t' ||
+		value == '\n' || value == '\r'
 }
 
 func nextBlockIndex(previous int) (int, error) {
@@ -122,36 +123,15 @@ func (c *Chain) AddTransactionBlock(transactions []Transaction) (Block, error) {
 		return Block{}, fmt.Errorf("invalid chain: %w", err)
 	}
 
-	balances, err := c.calculateBalances()
+	balances, nonces, err := c.calculateLedgerState()
 	if err != nil {
-		return Block{}, fmt.Errorf("cannot calculate balances: %w", err)
+		return Block{}, fmt.Errorf("cannot calculate ledger state: %w", err)
 	}
 
 	for i, tx := range transactions {
-		if err := tx.VerifyAuthorization(); err != nil {
-			return Block{}, fmt.Errorf(
-				"transaction %d authorization failed: %w",
-				i, err,
-			)
+		if err := applyTransaction(tx, balances, nonces); err != nil {
+			return Block{}, fmt.Errorf("transaction %d: %w", i, err)
 		}
-
-		if balances[tx.From] < tx.Amount {
-			return Block{}, fmt.Errorf(
-				"transaction %d: insufficient balance for %s",
-				i, tx.From,
-			)
-		}
-
-		balances[tx.From] -= tx.Amount
-
-		if math.MaxUint64-balances[tx.To] < tx.Amount {
-			return Block{}, fmt.Errorf(
-				"transaction %d: balance overflow for %s",
-				i, tx.To,
-			)
-		}
-
-		balances[tx.To] += tx.Amount
 	}
 
 	previous := c.Blocks[len(c.Blocks)-1]
@@ -216,10 +196,7 @@ func (c *Chain) Validate() error {
 
 		expectedIndex, err := nextBlockIndex(previous.Index)
 		if err != nil {
-			return fmt.Errorf(
-				"block %d has an invalid index: %w",
-				i, err,
-			)
+			return fmt.Errorf("block %d has an invalid index: %w", i, err)
 		}
 
 		if block.Index != expectedIndex {
@@ -240,7 +217,7 @@ func (c *Chain) Validate() error {
 		}
 	}
 
-	if _, err := c.calculateBalances(); err != nil {
+	if _, _, err := c.calculateLedgerState(); err != nil {
 		return fmt.Errorf("invalid ledger: %w", err)
 	}
 
