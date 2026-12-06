@@ -10,8 +10,9 @@ func applyTransaction(
 	tx Transaction,
 	balances map[string]uint64,
 	nonces map[string]uint64,
+	chainID string,
 ) error {
-	if err := tx.VerifyAuthorization(); err != nil {
+	if err := tx.VerifyAuthorizationForChain(chainID); err != nil {
 		return fmt.Errorf("authorization failed: %w", err)
 	}
 
@@ -25,7 +26,6 @@ func applyTransaction(
 		)
 	}
 
-	// Reserve MaxUint64 because the next nonce cannot be represented.
 	if expectedNonce == math.MaxUint64 {
 		return fmt.Errorf("nonce limit reached for %s", tx.From)
 	}
@@ -75,7 +75,12 @@ func (c *Chain) calculateLedgerState() (
 		block := c.Blocks[i]
 
 		for j, tx := range block.Transactions {
-			if err := applyTransaction(tx, balances, nonces); err != nil {
+			if err := applyTransaction(
+				tx,
+				balances,
+				nonces,
+				c.ChainID,
+			); err != nil {
 				return nil, nil, fmt.Errorf(
 					"block %d transaction %d: %w",
 					i,
