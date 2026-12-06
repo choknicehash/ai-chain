@@ -12,6 +12,7 @@ type Transaction struct {
 	From      string `json:"from"`
 	To        string `json:"to"`
 	Amount    uint64 `json:"amount"`
+	Nonce     uint64 `json:"nonce"`
 	PublicKey []byte `json:"public_key,omitempty"`
 	Signature []byte `json:"signature,omitempty"`
 }
@@ -20,27 +21,21 @@ func (t Transaction) Validate() error {
 	if strings.TrimSpace(t.From) == "" {
 		return fmt.Errorf("transaction sender is required")
 	}
-
 	if strings.TrimSpace(t.To) == "" {
 		return fmt.Errorf("transaction receiver is required")
 	}
-
 	if t.From != strings.TrimSpace(t.From) {
 		return fmt.Errorf("transaction sender has surrounding whitespace")
 	}
-
 	if t.To != strings.TrimSpace(t.To) {
 		return fmt.Errorf("transaction receiver has surrounding whitespace")
 	}
-
 	if t.From == t.To {
 		return fmt.Errorf("sender and receiver must be different")
 	}
-
 	if t.Amount == 0 {
 		return fmt.Errorf("transaction amount must be greater than zero")
 	}
-
 	return nil
 }
 
@@ -50,11 +45,13 @@ func (t Transaction) signingPayload() ([]byte, error) {
 		From   string `json:"from"`
 		To     string `json:"to"`
 		Amount uint64 `json:"amount"`
+		Nonce  uint64 `json:"nonce"`
 	}{
-		Domain: "AI-CHAIN-TRANSACTION-V1",
+		Domain: "AI-CHAIN-TRANSACTION-V2",
 		From:   t.From,
 		To:     t.To,
 		Amount: t.Amount,
+		Nonce:  t.Nonce,
 	}
 
 	return json.Marshal(payload)
@@ -64,7 +61,6 @@ func (t *Transaction) Sign(keyPair *KeyPair) error {
 	if t == nil {
 		return fmt.Errorf("transaction is nil")
 	}
-
 	if keyPair == nil {
 		return fmt.Errorf("key pair is nil")
 	}
