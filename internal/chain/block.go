@@ -1,0 +1,82 @@
+
+package chain
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"time"
+)
+
+type Block struct {
+	Index        int       `json:"index"`
+	Timestamp    time.Time `json:"timestamp"`
+	Data         string    `json:"data"`
+	PreviousHash string    `json:"previous_hash"`
+	Hash         string    `json:"hash"`
+}
+
+type Chain struct {
+	Blocks []Block `json:"blocks"`
+}
+
+func New() *Chain {
+	c := &Chain{}
+	genesis := Block{
+		Index:     0,
+		Timestamp: time.Unix(0, 0).UTC(),
+		Data:      "AI Chain Genesis",
+	}
+	genesis.Hash = calculateHash(genesis)
+	c.Blocks = append(c.Blocks, genesis)
+	return c
+}
+
+func (c *Chain) AddBlock(data string) Block {
+	previous := c.Blocks[len(c.Blocks)-1]
+	block := Block{
+		Index:        previous.Index + 1,
+		Timestamp:    time.Now().UTC(),
+		Data:         data,
+		PreviousHash: previous.Hash,
+	}
+	block.Hash = calculateHash(block)
+	c.Blocks = append(c.Blocks, block)
+	return block
+}
+
+func (c *Chain) Validate() error {
+	if len(c.Blocks) == 0 {
+		return fmt.Errorf("chain has no genesis block")
+	}
+	for i, block := range c.Blocks {
+		if block.Hash != calculateHash(block) {
+			return fmt.Errorf("block %d has an invalid hash", i)
+		}
+		if i == 0 {
+			if block.Index != 0 || block.PreviousHash != "" {
+				return fmt.Errorf("invalid genesis block")
+			}
+			continue
+		}
+		previous := c.Blocks[i-1]
+		if block.Index != previous.Index+1 {
+			return fmt.Errorf("block %d has an invalid index", i)
+		}
+		if block.PreviousHash != previous.Hash {
+			return fmt.Errorf("block %d does not link to the previous block", i)
+		}
+	}
+	return nil
+}
+
+func calculateHash(block Block) string {
+	payload := fmt.Sprintf("%d|%s|%s|%s",
+		block.Index,
+		block.Timestamp.UTC().Format(time.RFC3339Nano),
+		block.Data,
+		block.PreviousHash,
+	)
+	sum := sha256.Sum256([]byte(payload))
+	return hex.EncodeToString(sum[:])
+}
