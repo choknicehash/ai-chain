@@ -25,22 +25,28 @@ type Chain struct {
 
 func New() *Chain {
 	c := &Chain{}
+
 	genesis := Block{
 		Index:     0,
 		Timestamp: time.Unix(0, 0).UTC(),
 		Data:      "AI Chain Genesis",
 	}
+
 	genesis.Hash = calculateHash(genesis)
 	c.Blocks = append(c.Blocks, genesis)
+
 	return c
 }
-func nextBlockIndex(previous int) (int, error) {
-    if previous == math.MaxInt {
-        return 0, fmt.Errorf("block index overflow")
-    }
 
-    return previous + 1, nil
+// nextBlockIndex prevents integer overflow.
+func nextBlockIndex(previous int) (int, error) {
+	if previous == math.MaxInt {
+		return 0, fmt.Errorf("block index overflow")
+	}
+
+	return previous + 1, nil
 }
+
 func (c *Chain) AddBlock(data string) (Block, error) {
 	if c == nil || len(c.Blocks) == 0 {
 		return Block{}, fmt.Errorf("chain has no genesis block")
@@ -51,21 +57,24 @@ func (c *Chain) AddBlock(data string) (Block, error) {
 	}
 
 	previous := c.Blocks[len(c.Blocks)-1]
+
+	nextIndex, err := nextBlockIndex(previous.Index)
+	if err != nil {
+		return Block{}, err
+	}
+
 	block := Block{
-		 nextIndex, err := nextBlockIndex(previous.Index)
-if err != nil {
-    return Block{}, err
-}
+		Index:        nextIndex,
 		Timestamp:    time.Now().UTC(),
 		Data:         data,
 		PreviousHash: previous.Hash,
 	}
+
 	block.Hash = calculateHash(block)
 	c.Blocks = append(c.Blocks, block)
 
 	return block, nil
 }
-
 
 func (c *Chain) AddTransactionBlock(
 	transactions []Transaction,
@@ -104,6 +113,7 @@ func (c *Chain) AddTransactionBlock(
 					tx.From,
 				)
 			}
+
 			balances[tx.From] -= tx.Amount
 		}
 
@@ -120,11 +130,13 @@ func (c *Chain) AddTransactionBlock(
 
 	previous := c.Blocks[len(c.Blocks)-1]
 
+	nextIndex, err := nextBlockIndex(previous.Index)
+	if err != nil {
+		return Block{}, err
+	}
+
 	block := Block{
-		nextIndex, err := nextBlockIndex(previous.Index)
-if err != nil {
-    return Block{}, err
-}
+		Index:        nextIndex,
 		Timestamp:    time.Now().UTC(),
 		Data:         "Transaction block",
 		Transactions: append([]Transaction(nil), transactions...),
@@ -166,19 +178,25 @@ func (c *Chain) Validate() error {
 			if block.Index != 0 || block.PreviousHash != "" {
 				return fmt.Errorf("invalid genesis block")
 			}
+
 			continue
 		}
 
 		previous := c.Blocks[i-1]
 
 		expectedIndex, err := nextBlockIndex(previous.Index)
-if err != nil {
-    return fmt.Errorf("block %d has an invalid index: %w", i, err)
-}
+		if err != nil {
+			return fmt.Errorf(
+				"block %d has an invalid index: %w",
+				i,
+				err,
+			)
+		}
 
-if block.Index != expectedIndex {
-    return fmt.Errorf("block %d has an invalid index", i)
-}
+		if block.Index != expectedIndex {
+			return fmt.Errorf("block %d has an invalid index", i)
+		}
+
 		if block.PreviousHash != previous.Hash {
 			return fmt.Errorf(
 				"block %d does not link to the previous block",
@@ -187,14 +205,12 @@ if block.Index != expectedIndex {
 		}
 	}
 
-		_, err := c.calculateBalances()
-	if err != nil {
+	if _, err := c.calculateBalances(); err != nil {
 		return fmt.Errorf("invalid ledger: %w", err)
 	}
 
 	return nil
 }
-
 
 func calculateHash(block Block) string {
 	payload := fmt.Sprintf(
@@ -211,5 +227,6 @@ func calculateHash(block Block) string {
 	}
 
 	sum := sha256.Sum256([]byte(payload))
+
 	return hex.EncodeToString(sum[:])
 }
