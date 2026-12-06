@@ -67,9 +67,8 @@ func TestSaveRejectsInvalidChain(t *testing.T) {
 }
 func TestLoadRejectsTamperedChain(t *testing.T) {
 	c := New()
-	c.AddBlock("original data")
+	mustAddBlock(t, c, "original data")
 	c.Blocks[1].Data = "tampered data"
-
 	data, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)
