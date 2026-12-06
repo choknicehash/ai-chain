@@ -128,3 +128,17 @@ func TestValidateRejectsEmptyChain(t *testing.T) {
 		t.Fatal("expected empty chain to be rejected")
 	}
 }
+
+func TestValidateRejectsInsufficientBalance(t *testing.T) {
+	c := New()
+	c.AddBlock("invalid ledger")
+
+	c.Blocks[1].Transactions = []Transaction{
+		{From: "Alice", To: "Bob", Amount: 10},
+	}
+	c.Blocks[1].Hash = calculateHash(c.Blocks[1])
+
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected validation to reject insufficient balance")
+	}
+}
