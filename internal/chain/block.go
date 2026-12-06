@@ -14,6 +14,7 @@ type Block struct {
 	Index              int               `json:"index"`
 	Timestamp          time.Time         `json:"timestamp"`
 	Data               string            `json:"data"`
+	ChainID            string            `json:"chain_id"`
 	GenesisAllocations map[string]uint64 `json:"genesis_allocations,omitempty"`
 	Transactions       []Transaction     `json:"transactions,omitempty"`
 	PreviousHash       string            `json:"previous_hash"`
@@ -21,15 +22,30 @@ type Block struct {
 }
 
 type Chain struct {
-	Blocks []Block `json:"blocks"`
+	ChainID string  `json:"chain_id"`
+	Blocks  []Block `json:"blocks"`
 }
 
 func New() *Chain {
-	c, _ := NewWithAllocations(nil)
+	c, _ := NewWithChainID(DefaultChainID, nil)
 	return c
 }
 
-func NewWithAllocations(allocations map[string]uint64) (*Chain, error) {
+func NewWithAllocations(
+	allocations map[string]uint64,
+) (*Chain, error) {
+	return NewWithChainID(DefaultChainID, allocations)
+}
+
+// NewWithChainID creates a chain with a specific network identity.
+func NewWithChainID(
+	chainID string,
+	allocations map[string]uint64,
+) (*Chain, error) {
+	if err := validateChainID(chainID); err != nil {
+		return nil, err
+	}
+
 	copied := make(map[string]uint64, len(allocations))
 
 	for address, amount := range allocations {
@@ -48,11 +64,15 @@ func NewWithAllocations(allocations map[string]uint64) (*Chain, error) {
 		Index:              0,
 		Timestamp:          time.Unix(0, 0).UTC(),
 		Data:               "AI Chain Genesis",
+		ChainID:            chainID,
 		GenesisAllocations: copied,
 	}
 	genesis.Hash = calculateHash(genesis)
 
-	return &Chain{Blocks: []Block{genesis}}, nil
+	return &Chain{
+		ChainID: chainID,
+		Blocks:  []Block{genesis},
+	}, nil
 }
 
 func trimSpace(value string) string {
@@ -101,6 +121,7 @@ func (c *Chain) AddBlock(data string) (Block, error) {
 		Index:        index,
 		Timestamp:    time.Now().UTC(),
 		Data:         data,
+		ChainID:      c.ChainID,
 		PreviousHash: previous.Hash,
 	}
 
@@ -110,7 +131,9 @@ func (c *Chain) AddBlock(data string) (Block, error) {
 	return block, nil
 }
 
-func (c *Chain) AddTransactionBlock(transactions []Transaction) (Block, error) {
+func (c *Chain) AddTransactionBlock(
+	transactions []Transaction,
+) (Block, error) {
 	if c == nil || len(c.Blocks) == 0 {
 		return Block{}, fmt.Errorf("chain has no genesis block")
 	}
@@ -129,7 +152,12 @@ func (c *Chain) AddTransactionBlock(transactions []Transaction) (Block, error) {
 	}
 
 	for i, tx := range transactions {
-		if err := applyTransaction(tx, balances, nonces); err != nil {
+		if err := applyTransaction(
+			tx,
+			balances,
+			nonces,
+			c.ChainID,
+		); err != nil {
 			return Block{}, fmt.Errorf("transaction %d: %w", i, err)
 		}
 	}
@@ -145,6 +173,7 @@ func (c *Chain) AddTransactionBlock(transactions []Transaction) (Block, error) {
 		Index:        index,
 		Timestamp:    time.Now().UTC(),
 		Data:         "Transaction block",
+		ChainID:      c.ChainID,
 		Transactions: append([]Transaction(nil), transactions...),
 		PreviousHash: previous.Hash,
 	}
@@ -163,11 +192,19 @@ func (c *Chain) Validate() error {
 		return fmt.Errorf("chain is nil")
 	}
 
+	if err := validateChainID(c.ChainID); err != nil {
+		return err
+	}
+
 	if len(c.Blocks) == 0 {
 		return fmt.Errorf("chain has no genesis block")
 	}
 
 	for i, block := range c.Blocks {
+		if block.ChainID != c.ChainID {
+			return fmt.Errorf("block %d has a different chain ID", i)
+		}
+
 		if block.Hash != calculateHash(block) {
 			return fmt.Errorf("block %d has an invalid hash", i)
 		}
@@ -181,7 +218,9 @@ func (c *Chain) Validate() error {
 				return fmt.Errorf("invalid genesis block")
 			}
 
-			if err := validateGenesisAllocations(block.GenesisAllocations); err != nil {
+			if err := validateGenesisAllocations(
+				block.GenesisAllocations,
+			); err != nil {
 				return fmt.Errorf("invalid genesis supply: %w", err)
 			}
 
@@ -189,14 +228,20 @@ func (c *Chain) Validate() error {
 		}
 
 		if len(block.GenesisAllocations) != 0 {
-			return fmt.Errorf("genesis allocations are only allowed in block zero")
+			return fmt.Errorf(
+				"genesis allocations are only allowed in block zero",
+			)
 		}
 
 		previous := c.Blocks[i-1]
 
 		expectedIndex, err := nextBlockIndex(previous.Index)
 		if err != nil {
-			return fmt.Errorf("block %d has an invalid index: %w", i, err)
+			return fmt.Errorf(
+				"block %d has an invalid index: %w",
+				i,
+				err,
+			)
 		}
 
 		if block.Index != expectedIndex {
@@ -204,14 +249,19 @@ func (c *Chain) Validate() error {
 		}
 
 		if block.PreviousHash != previous.Hash {
-			return fmt.Errorf("block %d does not link to the previous block", i)
+			return fmt.Errorf(
+				"block %d does not link to the previous block",
+				i,
+			)
 		}
 
 		for j, tx := range block.Transactions {
-			if err := tx.VerifyAuthorization(); err != nil {
+			if err := tx.VerifyAuthorizationForChain(c.ChainID); err != nil {
 				return fmt.Errorf(
 					"block %d transaction %d authorization failed: %w",
-					i, j, err,
+					i,
+					j,
+					err,
 				)
 			}
 		}
@@ -226,10 +276,11 @@ func (c *Chain) Validate() error {
 
 func calculateHash(block Block) string {
 	payload := fmt.Sprintf(
-		"%d|%s|%s|%s",
+		"%d|%s|%s|%s|%s",
 		block.Index,
 		block.Timestamp.UTC().Format(time.RFC3339Nano),
 		block.Data,
+		block.ChainID,
 		block.PreviousHash,
 	)
 
