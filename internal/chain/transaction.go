@@ -14,11 +14,22 @@ type Transaction struct {
 
 func (t Transaction) Validate() error {
 	if strings.TrimSpace(t.From) == "" {
+		
+func (t Transaction) Validate() error {
+	if strings.TrimSpace(t.From) == "" {
 		return fmt.Errorf("transaction sender is required")
 	}
 
 	if strings.TrimSpace(t.To) == "" {
 		return fmt.Errorf("transaction receiver is required")
+	}
+
+	if t.From != strings.TrimSpace(t.From) {
+		return fmt.Errorf("transaction sender has surrounding whitespace")
+	}
+
+	if t.To != strings.TrimSpace(t.To) {
+		return fmt.Errorf("transaction receiver has surrounding whitespace")
 	}
 
 	if t.From == t.To {
@@ -30,4 +41,6 @@ func (t Transaction) Validate() error {
 	}
 
 	return nil
+}
+
 }
