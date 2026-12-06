@@ -161,6 +161,11 @@ func (c *Chain) Validate() error {
 		}
 	}
 
+		_, err := c.calculateBalances()
+	if err != nil {
+		return fmt.Errorf("invalid ledger: %w", err)
+	}
+
 	return nil
 }
 
