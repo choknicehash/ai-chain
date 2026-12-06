@@ -178,16 +178,22 @@ func SaveEncryptedWallet(
 	return nil
 }
 
-func LoadEncryptedWallet(
+
+func SaveEncryptedWallet(
 	filename string,
+	keyPair *KeyPair,
 	password string,
-) (*KeyPair, error) {
-	if filename == "" {
-		return nil, fmt.Errorf("wallet filename is required")
-	}
-	if err := validateWalletPassword(password); err != nil {
-		return nil, err
-	}
+) error {
+	return saveEncryptedWallet(filename, keyPair, password, false)
+}
+
+func saveEncryptedWallet(
+	filename string,
+	keyPair *KeyPair,
+	password string,
+	noReplace bool,
+) error {
+
 
 	file, err := os.Open(filename)
 	if err != nil {
