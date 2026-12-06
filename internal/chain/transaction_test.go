@@ -44,7 +44,26 @@ func TestTransactionValidate(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "zero amount",
+			name: 
+		{
+			name: "sender has surrounding whitespace",
+			tx: Transaction{
+				From:   " Alice ",
+				To:     "Bob",
+				Amount: 100,
+			},
+			wantErr: true,
+		},
+		{
+			name: "receiver has surrounding whitespace",
+			tx: Transaction{
+				From:   "Alice",
+				To:     " Bob ",
+				Amount: 100,
+			},
+			wantErr: true,
+		},
+"zero amount",
 			tx: Transaction{
 				From:   "Alice",
 				To:     "Bob",
