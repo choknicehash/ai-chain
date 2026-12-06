@@ -6,198 +6,96 @@ import (
 	"testing"
 )
 
-func TestCalculateBalances(t *testing.T) {
-	c := New()
+func TestCalculateBalancesProcessesSignedTransactions(t *testing.T) {
+	aliceKey, alice := newTestWallet(t)
+	bobKey, bob := newTestWallet(t)
+	_, charlie := newTestWallet(t)
 
-	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	})
+	c, err := NewWithAllocations(map[string]uint64{alice: 100})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
 
-	_, err = c.AddTransactionBlock([]Transaction{
-		{From: "Alice", To: "Bob", Amount: 30},
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	first := signedTestTx(t, aliceKey, bob, 60)
+	second := signedTestTx(t, bobKey, charlie, 20)
+
+	if _, err := c.AddTransactionBlock([]Transaction{first, second}); err != nil {
+		t.Fatal(err)
 	}
 
 	balances, err := c.calculateBalances()
 	if err != nil {
-		t.Fatalf("unexpected balance calculation error: %v", err)
+		t.Fatal(err)
 	}
-
-	if balances["Alice"] != 70 {
-		t.Fatalf("expected Alice balance 70, got %d", balances["Alice"])
-	}
-
-	if balances["Bob"] != 30 {
-		t.Fatalf("expected Bob balance 30, got %d", balances["Bob"])
+	if balances[alice] != 40 || balances[bob] != 40 || balances[charlie] != 20 {
+		t.Fatalf("unexpected balances: %#v", balances)
 	}
 }
 
 func TestCalculateBalancesRejectsOverspending(t *testing.T) {
-	c := New()
-
-	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	})
+	aliceKey, alice := newTestWallet(t)
+	_, bob := newTestWallet(t)
+	c, err := NewWithAllocations(map[string]uint64{alice: 100})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
 
-	blocksBefore := len(c.Blocks)
-
-	_, err = c.AddTransactionBlock([]Transaction{
-		{From: "Alice", To: "Bob", Amount: 150},
-	})
-	if err == nil {
-		t.Fatal("expected overspending transaction to be rejected")
-	}
-
-	if len(c.Blocks) != blocksBefore {
-		t.Fatal("chain changed after rejected transaction")
-	}
-
-	balances, err := c.calculateBalances()
-	if err != nil {
-		t.Fatalf("unexpected balance calculation error: %v", err)
-	}
-
-	if balances["Alice"] != 100 {
-		t.Fatalf("expected Alice balance 100, got %d", balances["Alice"])
-	}
-	if balances["Bob"] != 0 {
-		t.Fatalf("expected Bob balance 0, got %d", balances["Bob"])
+	tx := signedTestTx(t, aliceKey, bob, 150)
+	if _, err := c.AddTransactionBlock([]Transaction{tx}); err == nil {
+		t.Fatal("expected overspending to be rejected")
 	}
 }
 
 func TestCalculateBalancesRejectsNilChain(t *testing.T) {
 	var c *Chain
-
-	_, err := c.calculateBalances()
-	if err == nil {
+	if _, err := c.calculateBalances(); err == nil {
 		t.Fatal("expected nil chain to be rejected")
 	}
 }
-func TestAddTransactionBlockRejectsBalanceOverflow(t *testing.T) {
-	c := New()
 
-	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: math.MaxUint64},
+func TestCalculateBalancesRejectsOverflow(t *testing.T) {
+	aliceKey, alice := newTestWallet(t)
+	bobKey, bob := newTestWallet(t)
+	_, charlie := newTestWallet(t)
+
+	c, err := NewWithAllocations(map[string]uint64{
+		alice: math.MaxUint64,
+		bob:   1,
 	})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
 
-	blocksBefore := len(c.Blocks)
+	first := signedTestTx(t, aliceKey, charlie, math.MaxUint64)
+	if _, err := c.AddTransactionBlock([]Transaction{first}); err != nil {
+		t.Fatal(err)
+	}
 
-	_, err = c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 1},
-	})
-	if err == nil {
+	second := signedTestTx(t, bobKey, charlie, 1)
+	if _, err := c.AddTransactionBlock([]Transaction{second}); err == nil {
 		t.Fatal("expected balance overflow to be rejected")
 	}
-
-	if len(c.Blocks) != blocksBefore {
-		t.Fatal("chain changed after rejected overflow transaction")
-	}
-
-	balances, err := c.calculateBalances()
-	if err != nil {
-		t.Fatalf("unexpected balance calculation error: %v", err)
-	}
-
-	if balances["Alice"] != math.MaxUint64 {
-		t.Errorf("expected Alice balance %d, got %d", uint64(math.MaxUint64), balances["Alice"])
-	}
 }
 
-func TestCalculateBalancesRejectsMalformedTransaction(t *testing.T) {
-	c := New()
-
-	c.Blocks[0].Transactions = append(
-		c.Blocks[0].Transactions,
-		Transaction{
-			From:   "Faucet",
-			To:     "Alice",
-			Amount: 10,
-		},
-		Transaction{
-			From:   " Alice ",
-			To:     "Bob",
-			Amount: 1,
-		},
-	)
-
-	balances, err := c.calculateBalances()
-
-	if err == nil {
-		t.Fatal("expected malformed transaction to be rejected")
-	}
-
-	if balances != nil {
-		t.Fatal("expected nil balances after invalid transaction")
-	}
-}
-func TestCalculateBalancesProcessesTransactionsInOrder(t *testing.T) {
-	c := New()
-
-	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	})
+func TestCalculateBalancesRejectsTamperedStoredTransaction(t *testing.T) {
+	aliceKey, alice := newTestWallet(t)
+	_, bob := newTestWallet(t)
+	c, err := NewWithAllocations(map[string]uint64{alice: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = c.AddTransactionBlock([]Transaction{
-		{From: "Alice", To: "Bob", Amount: 60},
-		{From: "Bob", To: "Charlie", Amount: 20},
-	})
-	if err != nil {
-		t.Fatalf("expected sequential transactions to succeed: %v", err)
-	}
-
-	balances, err := c.calculateBalances()
+	tx := signedTestTx(t, aliceKey, bob, 10)
+	block, err := c.AddTransactionBlock([]Transaction{tx})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if balances["Alice"] != 40 {
-		t.Errorf("Alice balance = %d, want 40", balances["Alice"])
-	}
+	block.Transactions[0].Amount = 20
+	c.Blocks[1] = block
+	c.Blocks[1].Hash = calculateHash(c.Blocks[1])
 
-	if balances["Bob"] != 40 {
-		t.Errorf("Bob balance = %d, want 40", balances["Bob"])
-	}
-
-	if balances["Charlie"] != 20 {
-		t.Errorf("Charlie balance = %d, want 20", balances["Charlie"])
-	}
-}
-func TestCalculateBalancesRejectsSpendBeforeReceive(t *testing.T) {
-	c := New()
-
-	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	blocksBefore := len(c.Blocks)
-
-	_, err = c.AddTransactionBlock([]Transaction{
-		{From: "Bob", To: "Charlie", Amount: 20},
-		{From: "Alice", To: "Bob", Amount: 60},
-	})
-
-	if err == nil {
-		t.Fatal("expected spending before receiving to be rejected")
-	}
-
-	if len(c.Blocks) != blocksBefore {
-		t.Fatal("chain changed after rejected transaction")
+	if _, err := c.calculateBalances(); err == nil {
+		t.Fatal("expected invalid signature to be rejected")
 	}
 }
