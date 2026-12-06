@@ -310,3 +310,27 @@ func TestAddTransactionBlockDoesNotModifyInvalidChain(t *testing.T) {
 		t.Fatal("chain hash was modified")
 	}
 }
+
+func TestAddTransactionBlockReturnedBlockCannotModifyChain(t *testing.T) {
+	c := New()
+
+	block, err := c.AddTransactionBlock([]Transaction{
+		{From: "Faucet", To: "Alice", Amount: 100},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// ทดลองแก้ Transaction ผ่าน Block ที่ฟังก์ชันส่งกลับ
+	block.Transactions[0].Amount = 999
+
+	// ข้อมูลใน Chain ต้องไม่เปลี่ยน
+	if c.Blocks[1].Transactions[0].Amount != 100 {
+		t.Fatal("returned block modified transactions in the chain")
+	}
+
+	// Chain ต้องยังตรวจสอบผ่าน
+	if err := c.Validate(); err != nil {
+		t.Fatalf("chain should remain valid: %v", err)
+	}
+}
