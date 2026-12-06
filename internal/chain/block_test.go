@@ -234,25 +234,21 @@ func TestAddTransactionBlockCopiesTransactions(t *testing.T) {
 		t.Fatalf("chain should remain valid: %v", err)
 	}
 }
-
-func TestAddTransactionBlockCopiesTransactions(t *testing.T) {
+func TestAddTransactionBlockDoesNotModifyChainOnError(t *testing.T) {
 	c := New()
 
 	transactions := []Transaction{
 		{From: "Faucet", To: "Alice", Amount: 100},
+		{From: "Alice", To: "Bob", Amount: 200},
 	}
 
 	_, err := c.AddTransactionBlock(transactions)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if err == nil {
+		t.Fatal("expected insufficient balance error")
 	}
 
-	// เปลี่ยนข้อมูลต้นฉบับหลังจากเพิ่ม Block แล้ว
-	transactions[0].Amount = 999
-
-	// ข้อมูลใน Block ต้องไม่เปลี่ยนตาม
-	if c.Blocks[1].Transactions[0].Amount != 100 {
-		t.Fatal("block transactions were changed through the original slice")
+	if len(c.Blocks) != 1 {
+		t.Fatalf("expected chain to remain unchanged, got %d blocks", len(c.Blocks))
 	}
 
 	if err := c.Validate(); err != nil {
