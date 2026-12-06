@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+const DefaultChainID = "ai-chain-local-v1"
+
 type Transaction struct {
 	From      string `json:"from"`
 	To        string `json:"to"`
@@ -39,30 +41,58 @@ func (t Transaction) Validate() error {
 	return nil
 }
 
-func (t Transaction) signingPayload() ([]byte, error) {
+func validateChainID(chainID string) error {
+	if chainID == "" || chainID != strings.TrimSpace(chainID) {
+		return fmt.Errorf("invalid chain ID")
+	}
+	if len(chainID) > 128 {
+		return fmt.Errorf("chain ID is too long")
+	}
+	return nil
+}
+
+func (t Transaction) signingPayload(chainID string) ([]byte, error) {
+	if err := validateChainID(chainID); err != nil {
+		return nil, err
+	}
+
 	payload := struct {
-		Domain string `json:"domain"`
-		From   string `json:"from"`
-		To     string `json:"to"`
-		Amount uint64 `json:"amount"`
-		Nonce  uint64 `json:"nonce"`
+		Domain   string `json:"domain"`
+		ChainID  string `json:"chain_id"`
+		From     string `json:"from"`
+		To       string `json:"to"`
+		Amount   uint64 `json:"amount"`
+		Nonce    uint64 `json:"nonce"`
 	}{
-		Domain: "AI-CHAIN-TRANSACTION-V2",
-		From:   t.From,
-		To:     t.To,
-		Amount: t.Amount,
-		Nonce:  t.Nonce,
+		Domain:  "AI-CHAIN-TRANSACTION-V3",
+		ChainID: chainID,
+		From:    t.From,
+		To:      t.To,
+		Amount:  t.Amount,
+		Nonce:   t.Nonce,
 	}
 
 	return json.Marshal(payload)
 }
 
+// Sign signs a transaction for the default local chain.
 func (t *Transaction) Sign(keyPair *KeyPair) error {
+	return t.SignForChain(keyPair, DefaultChainID)
+}
+
+// SignForChain signs a transaction for one specific chain.
+func (t *Transaction) SignForChain(
+	keyPair *KeyPair,
+	chainID string,
+) error {
 	if t == nil {
 		return fmt.Errorf("transaction is nil")
 	}
 	if keyPair == nil {
 		return fmt.Errorf("key pair is nil")
+	}
+	if err := validateChainID(chainID); err != nil {
+		return err
 	}
 
 	address, err := AddressFromPublicKey(keyPair.PublicKey)
@@ -81,7 +111,7 @@ func (t *Transaction) Sign(keyPair *KeyPair) error {
 		return err
 	}
 
-	payload, err := candidate.signingPayload()
+	payload, err := candidate.signingPayload(chainID)
 	if err != nil {
 		return err
 	}
@@ -97,8 +127,19 @@ func (t *Transaction) Sign(keyPair *KeyPair) error {
 	return nil
 }
 
+// VerifyAuthorization checks a transaction for the default local chain.
 func (t Transaction) VerifyAuthorization() error {
+	return t.VerifyAuthorizationForChain(DefaultChainID)
+}
+
+// VerifyAuthorizationForChain checks authorization for a specific chain.
+func (t Transaction) VerifyAuthorizationForChain(
+	chainID string,
+) error {
 	if err := t.Validate(); err != nil {
+		return err
+	}
+	if err := validateChainID(chainID); err != nil {
 		return err
 	}
 
@@ -113,7 +154,7 @@ func (t Transaction) VerifyAuthorization() error {
 		return fmt.Errorf("transaction sender does not match public key")
 	}
 
-	payload, err := t.signingPayload()
+	payload, err := t.signingPayload(chainID)
 	if err != nil {
 		return err
 	}
