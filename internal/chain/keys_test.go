@@ -1,0 +1,109 @@
+
+package chain
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"testing"
+)
+
+func TestGenerateKeyPair(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(keyPair.PublicKey) != ed25519.PublicKeySize {
+		t.Fatal("invalid public key size")
+	}
+
+	if len(keyPair.PrivateKey) != ed25519.PrivateKeySize {
+		t.Fatal("invalid private key size")
+	}
+}
+
+func TestAddressFromPublicKey(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	address, err := AddressFromPublicKey(keyPair.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(address) != 68 {
+		t.Fatalf("unexpected address length: %d", len(address))
+	}
+
+	if address[:4] != "aic_" {
+		t.Fatal("address must start with aic_")
+	}
+}
+
+func TestSignAndVerifySignature(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain security test")
+
+	signature, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !VerifySignature(keyPair.PublicKey, message, signature) {
+		t.Fatal("valid signature was rejected")
+	}
+
+	if VerifySignature(keyPair.PublicKey, []byte("wrong message"), signature) {
+		t.Fatal("invalid message was accepted")
+	}
+}
+
+func TestSignatureCannotBeVerifiedWithAnotherKey(t *testing.T) {
+	first, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain security test")
+
+	signature, err := first.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if VerifySignature(second.PublicKey, message, signature) {
+		t.Fatal("signature from another key was accepted")
+	}
+}
+
+func TestSignRejectsInvalidPrivateKey(t *testing.T) {
+	keyPair := &KeyPair{
+		PrivateKey: []byte("invalid"),
+	}
+
+	_, err := keyPair.Sign([]byte("test"))
+	if err == nil {
+		t.Fatal("expected invalid private key to be rejected")
+	}
+}
+
+func TestVerifySignatureRejectsInvalidInput(t *testing.T) {
+	if VerifySignature(nil, []byte("test"), nil) {
+		t.Fatal("invalid signature input was accepted")
+	}
+
+	if bytes.Equal(nil, []byte("unexpected")) {
+		t.Fatal("unexpected byte comparison")
+	}
+}
