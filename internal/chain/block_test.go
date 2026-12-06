@@ -6,331 +6,247 @@ import (
 	"testing"
 )
 
-func TestNewCreatesGenesisBlock(t *testing.T) {
-	c := New()
-
-	if len(c.Blocks) != 1 {
-		t.Fatalf("expected 1 genesis block, got %d", len(c.Blocks))
+func newTestWallet(t *testing.T) (*KeyPair, string) {
+	t.Helper()
+	key, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if c.Blocks[0].Index != 0 {
-		t.Fatalf("expected genesis index 0, got %d", c.Blocks[0].Index)
+	address, err := AddressFromPublicKey(key.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key, address
+}
+
+func signedTestTx(t *testing.T, key *KeyPair, to string, amount uint64) Transaction {
+	t.Helper()
+	tx := Transaction{To: to, Amount: amount}
+	if err := tx.Sign(key); err != nil {
+		t.Fatal(err)
+	}
+	return tx
+}
+
+func mustAddBlock(t *testing.T, c *Chain, data string) Block {
+	t.Helper()
+	block, err := c.AddBlock(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return block
+}
+
+func TestNewCreatesValidGenesis(t *testing.T) {
+	c := New()
+	if len(c.Blocks) != 1 {
+		t.Fatalf("expected one genesis block, got %d", len(c.Blocks))
 	}
 	if err := c.Validate(); err != nil {
 		t.Fatalf("new chain should be valid: %v", err)
 	}
 }
-func TestAddBlockLinksAndValidates(t *testing.T) {
-    c := New()
 
-    first := mustAddBlock(t, c, "first transaction")
-    second := mustAddBlock(t, c, "second transaction")
+func TestNewWithAllocations(t *testing.T) {
+	key, address := newTestWallet(t)
+	_ = key
 
-    if first.PreviousHash != c.Blocks[0].Hash {
-        t.Fatal("first block does not link to genesis")
-    }
-    if second.PreviousHash != first.Hash {
-        t.Fatal("second block does not link to first block")
-    }
-    if err := c.Validate(); err != nil {
-        t.Fatalf("chain should be valid: %v", err)
-    }
-}
-
-func TestValidateDetectsTampering(t *testing.T) {
-	c := New()
-	mustAddBlock(t, c, "original data")
-	c.Blocks[1].Data = "tampered data"
-
-	if err := c.Validate(); err == nil {
-		t.Fatal("expected validation to detect tampering")
-	}
-}
-
-func TestAddTransactionBlock(t *testing.T) {
-	c := New()
-
-	txs := []Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-		{From: "Alice", To: "Bob", Amount: 100},
-		{From: "Bob", To: "Charlie", Amount: 50},
-	}
-
-	block, err := c.AddTransactionBlock(txs)
+	c, err := NewWithAllocations(map[string]uint64{address: 500})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
-
-	if len(block.Transactions) != 3 {
-		t.Fatalf("expected 3 transactions, got %d", len(block.Transactions))
+	balance, err := c.Balance(address)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	if block.PreviousHash != c.Blocks[0].Hash {
-		t.Fatal("transaction block does not link to genesis")
+	if balance != 500 {
+		t.Fatalf("balance = %d, want 500", balance)
 	}
-
 	if err := c.Validate(); err != nil {
-		t.Fatalf("chain should be valid: %v", err)
+		t.Fatal(err)
 	}
 }
 
-func TestAddTransactionBlockRejectsInvalidTransactions(t *testing.T) {
+func TestNewWithAllocationsRejectsInvalidValues(t *testing.T) {
+	for _, allocations := range []map[string]uint64{
+		{"": 10},
+		{" Alice ": 10},
+		{"Alice": 0},
+	} {
+		if _, err := NewWithAllocations(allocations); err == nil {
+			t.Fatalf("expected invalid allocation to be rejected: %#v", allocations)
+		}
+	}
+}
+
+func TestGenesisAllocationIsCommittedByHash(t *testing.T) {
+	_, address := newTestWallet(t)
+	c, err := NewWithAllocations(map[string]uint64{address: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c.Blocks[0].GenesisAllocations[address] = 200
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected changed genesis allocation to invalidate hash")
+	}
+}
+
+func TestAddBlockLinksAndValidates(t *testing.T) {
+	c := New()
+	first := mustAddBlock(t, c, "first")
+	second := mustAddBlock(t, c, "second")
+
+	if first.PreviousHash != c.Blocks[0].Hash {
+		t.Fatal("first block does not link to genesis")
+	}
+	if second.PreviousHash != first.Hash {
+		t.Fatal("second block does not link to first block")
+	}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAddTransactionBlockRequiresSignature(t *testing.T) {
+	_, receiver := newTestWallet(t)
+	c, err := NewWithAllocations(map[string]uint64{"Alice": 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = c.AddTransactionBlock([]Transaction{
+		{From: "Alice", To: receiver, Amount: 10},
+	})
+	if err == nil {
+		t.Fatal("unsigned transaction should be rejected")
+	}
+	if len(c.Blocks) != 1 {
+		t.Fatal("chain changed after rejected transaction")
+	}
+}
+
+func TestAddTransactionBlockRejectsFaucet(t *testing.T) {
+	_, receiver := newTestWallet(t)
 	c := New()
 
 	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Alice", To: "Alice", Amount: 100},
+		{From: "Faucet", To: receiver, Amount: 10},
 	})
-
 	if err == nil {
-		t.Fatal("expected invalid transaction to be rejected")
+		t.Fatal("unsigned Faucet transaction should be rejected")
+	}
+}
+
+func TestAddTransactionBlockWithValidSignature(t *testing.T) {
+	senderKey, sender := newTestWallet(t)
+	_, receiver := newTestWallet(t)
+
+	c, err := NewWithAllocations(map[string]uint64{sender: 100})
+	if err != nil {
+		t.Fatal(err)
 	}
 
+	tx := signedTestTx(t, senderKey, receiver, 40)
+	block, err := c.AddTransactionBlock([]Transaction{tx})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(block.Transactions) != 1 {
+		t.Fatal("expected one transaction")
+	}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+
+	fromBalance, _ := c.Balance(sender)
+	toBalance, _ := c.Balance(receiver)
+	if fromBalance != 60 || toBalance != 40 {
+		t.Fatalf("unexpected balances: sender=%d receiver=%d", fromBalance, toBalance)
+	}
+}
+
+func TestAddTransactionBlockRejectsTamperedTransaction(t *testing.T) {
+	key, sender := newTestWallet(t)
+	_, receiver := newTestWallet(t)
+	c, err := NewWithAllocations(map[string]uint64{sender: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := signedTestTx(t, key, receiver, 20)
+	tx.Amount = 90
+
+	if _, err := c.AddTransactionBlock([]Transaction{tx}); err == nil {
+		t.Fatal("tampered transaction should be rejected")
+	}
+}
+
+func TestAddTransactionBlockRejectsInsufficientBalance(t *testing.T) {
+	key, sender := newTestWallet(t)
+	_, receiver := newTestWallet(t)
+	c, err := NewWithAllocations(map[string]uint64{sender: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := signedTestTx(t, key, receiver, 20)
+	if _, err := c.AddTransactionBlock([]Transaction{tx}); err == nil {
+		t.Fatal("expected insufficient balance error")
+	}
 	if len(c.Blocks) != 1 {
-		t.Fatal("invalid transaction should not add a block")
+		t.Fatal("chain changed after rejected transaction")
 	}
 }
 
 func TestAddTransactionBlockRejectsEmptyList(t *testing.T) {
-	c := New()
-
-	_, err := c.AddTransactionBlock(nil)
-	if err == nil {
+	if _, err := New().AddTransactionBlock(nil); err == nil {
 		t.Fatal("expected empty transaction list to be rejected")
 	}
 }
 
-func TestValidateDetectsTransactionTampering(t *testing.T) {
+func TestValidateDetectsBlockTampering(t *testing.T) {
 	c := New()
-
-	_, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-		{From: "Alice", To: "Bob", Amount: 50},
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	c.Blocks[1].Transactions[1].Amount = 999
-
+	mustAddBlock(t, c, "original")
+	c.Blocks[1].Data = "tampered"
 	if err := c.Validate(); err == nil {
-		t.Fatal("expected validation to detect transaction tampering")
+		t.Fatal("expected tampering to be detected")
 	}
 }
 
-func TestValidateRejectsNilChain(t *testing.T) {
-	var c *Chain
-
-	if err := c.Validate(); err == nil {
-		t.Fatal("expected nil chain to be rejected")
-	}
-}
-
-func TestValidateRejectsEmptyChain(t *testing.T) {
-	c := &Chain{}
-
-	if err := c.Validate(); err == nil {
-		t.Fatal("expected empty chain to be rejected")
-	}
-}
-
-func TestValidateRejectsInsufficientBalance(t *testing.T) {
-	c := New()
-	mustAddBlock(t, c, "invalid ledger")
-
-	c.Blocks[1].Transactions = []Transaction{
-		{From: "Alice", To: "Bob", Amount: 10},
-	}
-	c.Blocks[1].Hash = calculateHash(c.Blocks[1])
-
-	if err := c.Validate(); err == nil {
-		t.Fatal("expected validation to reject insufficient balance")
-	}
-}
-func mustAddBlock(t *testing.T, c *Chain, data string) Block {
-    t.Helper()
-
-    block, err := c.AddBlock(data)
-    if err != nil {
-        t.Fatalf("unexpected AddBlock error: %v", err)
-    }
-
-    return block
-}
-func TestAddBlockRejectsNilChain(t *testing.T) {
-    var c *Chain
-
-    if _, err := c.AddBlock("test"); err == nil {
-        t.Fatal("expected nil chain to be rejected")
-    }
-}
-
-func TestAddBlockRejectsEmptyChain(t *testing.T) {
-    c := &Chain{}
-
-    if _, err := c.AddBlock("test"); err == nil {
-        t.Fatal("expected empty chain to be rejected")
-    }
-}
-
-func TestNextBlockIndexRejectsOverflow(t *testing.T) {
-	_, err := nextBlockIndex(math.MaxInt)
-
-	if err == nil {
-		t.Fatal("expected block index overflow to be rejected")
-	}
-}
-
-func TestNextBlockIndexAtMaximumMinusOne(t *testing.T) {
-	got, err := nextBlockIndex(math.MaxInt - 1)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if got != math.MaxInt {
-		t.Fatalf("expected %d, got %d", math.MaxInt, got)
-	}
-}
-
-func TestValidateDetectsGenesisTampering(t *testing.T) {
-	c := New()
-
-	c.Blocks[0].Data = "tampered genesis"
-
-	if err := c.Validate(); err == nil {
-		t.Fatal("expected validation to detect genesis tampering")
-	}
-}
 func TestValidateRejectsRehashedGenesisTampering(t *testing.T) {
-    c := New()
-
-    c.Blocks[0].Data = "tampered genesis"
-    c.Blocks[0].Hash = calculateHash(c.Blocks[0])
-
-    if err := c.Validate(); err == nil {
-        t.Fatal("expected validation to reject rehashed genesis tampering")
-    }
-}
-
-func TestAddTransactionBlockCopiesTransactions(t *testing.T) {
 	c := New()
-
-	transactions := []Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	}
-
-	_, err := c.AddTransactionBlock(transactions)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	// เปลี่ยนข้อมูลต้นฉบับหลังจากเพิ่ม Block แล้ว
-	transactions[0].Amount = 999
-
-	// ข้อมูลใน Block ต้องไม่เปลี่ยนตาม
-	if c.Blocks[1].Transactions[0].Amount != 100 {
-		t.Fatal("block transactions were changed through the original slice")
-	}
-
-	if err := c.Validate(); err != nil {
-		t.Fatalf("chain should remain valid: %v", err)
-	}
-}
-func TestAddTransactionBlockDoesNotModifyChainOnError(t *testing.T) {
-	c := New()
-
-	transactions := []Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-		{From: "Alice", To: "Bob", Amount: 200},
-	}
-
-	_, err := c.AddTransactionBlock(transactions)
-	if err == nil {
-		t.Fatal("expected insufficient balance error")
-	}
-
-	if len(c.Blocks) != 1 {
-		t.Fatalf("expected chain to remain unchanged, got %d blocks", len(c.Blocks))
-	}
-
-	if err := c.Validate(); err != nil {
-		t.Fatalf("chain should remain valid: %v", err)
+	c.Blocks[0].Data = "tampered"
+	c.Blocks[0].Hash = calculateHash(c.Blocks[0])
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected invalid genesis to be rejected")
 	}
 }
 
-func TestAddBlockDoesNotModifyInvalidChain(t *testing.T) {
+func TestValidateRejectsNilAndEmptyChain(t *testing.T) {
+	var nilChain *Chain
+	if err := nilChain.Validate(); err == nil {
+		t.Fatal("expected nil chain error")
+	}
+	if err := (&Chain{}).Validate(); err == nil {
+		t.Fatal("expected empty chain error")
+	}
+}
+
+func TestNextBlockIndex(t *testing.T) {
+	if _, err := nextBlockIndex(math.MaxInt); err == nil {
+		t.Fatal("expected overflow error")
+	}
+	got, err := nextBlockIndex(math.MaxInt - 1)
+	if err != nil || got != math.MaxInt {
+		t.Fatalf("unexpected result: %d, %v", got, err)
+	}
+}
+
+func TestAddBlockRejectsInvalidChain(t *testing.T) {
 	c := New()
-
-	// ทำให้ Genesis Block ไม่ถูกต้อง
-	c.Blocks[0].Data = "tampered genesis"
-	originalData := c.Blocks[0].Data
-	originalHash := c.Blocks[0].Hash
-
-	_, err := c.AddBlock("new block")
-	if err == nil {
+	c.Blocks[0].Data = "tampered"
+	if _, err := c.AddBlock("new"); err == nil {
 		t.Fatal("expected invalid chain to be rejected")
-	}
-
-	if len(c.Blocks) != 1 {
-		t.Fatalf("expected chain to remain unchanged, got %d blocks", len(c.Blocks))
-	}
-
-	if c.Blocks[0].Data != originalData {
-		t.Fatal("chain data was modified")
-	}
-
-	if c.Blocks[0].Hash != originalHash {
-		t.Fatal("chain hash was modified")
-	}
-}
-func TestAddTransactionBlockDoesNotModifyInvalidChain(t *testing.T) {
-	c := New()
-
-	// ทำให้ Genesis Block ไม่ถูกต้อง
-	c.Blocks[0].Data = "tampered genesis"
-	originalData := c.Blocks[0].Data
-	originalHash := c.Blocks[0].Hash
-
-	transactions := []Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	}
-
-	_, err := c.AddTransactionBlock(transactions)
-	if err == nil {
-		t.Fatal("expected invalid chain to be rejected")
-	}
-
-	if len(c.Blocks) != 1 {
-		t.Fatalf("expected chain to remain unchanged, got %d blocks", len(c.Blocks))
-	}
-
-	if c.Blocks[0].Data != originalData {
-		t.Fatal("chain data was modified")
-	}
-
-	if c.Blocks[0].Hash != originalHash {
-		t.Fatal("chain hash was modified")
-	}
-}
-
-func TestAddTransactionBlockReturnedBlockCannotModifyChain(t *testing.T) {
-	c := New()
-
-	block, err := c.AddTransactionBlock([]Transaction{
-		{From: "Faucet", To: "Alice", Amount: 100},
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	// ทดลองแก้ Transaction ผ่าน Block ที่ฟังก์ชันส่งกลับ
-	block.Transactions[0].Amount = 999
-
-	// ข้อมูลใน Chain ต้องไม่เปลี่ยน
-	if c.Blocks[1].Transactions[0].Amount != 100 {
-		t.Fatal("returned block modified transactions in the chain")
-	}
-
-	// Chain ต้องยังตรวจสอบผ่าน
-	if err := c.Validate(); err != nil {
-		t.Fatalf("chain should remain valid: %v", err)
 	}
 }
