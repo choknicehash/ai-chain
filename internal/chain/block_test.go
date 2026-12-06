@@ -16,20 +16,21 @@ func TestNewCreatesGenesisBlock(t *testing.T) {
 		t.Fatalf("new chain should be valid: %v", err)
 	}
 }
-
 func TestAddBlockLinksAndValidates(t *testing.T) {
-	c := New()
-	mustAddBlock(t, c, "original data")
+    c := New()
 
-	if first.PreviousHash != c.Blocks[0].Hash {
-		t.Fatal("first block does not link to genesis")
-	}
-	if second.PreviousHash != first.Hash {
-		t.Fatal("second block does not link to first block")
-	}
-	if err := c.Validate(); err != nil {
-		t.Fatalf("chain should be valid: %v", err)
-	}
+    first := mustAddBlock(t, c, "first transaction")
+    second := mustAddBlock(t, c, "second transaction")
+
+    if first.PreviousHash != c.Blocks[0].Hash {
+        t.Fatal("first block does not link to genesis")
+    }
+    if second.PreviousHash != first.Hash {
+        t.Fatal("second block does not link to first block")
+    }
+    if err := c.Validate(); err != nil {
+        t.Fatalf("chain should be valid: %v", err)
+    }
 }
 
 func TestValidateDetectsTampering(t *testing.T) {
