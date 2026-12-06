@@ -121,7 +121,10 @@ func (c *Chain) AddTransactionBlock(
 	previous := c.Blocks[len(c.Blocks)-1]
 
 	block := Block{
-		Index:        previous.Index + 1,
+		nextIndex, err := nextBlockIndex(previous.Index)
+if err != nil {
+    return Block{}, err
+}
 		Timestamp:    time.Now().UTC(),
 		Data:         "Transaction block",
 		Transactions: append([]Transaction(nil), transactions...),
