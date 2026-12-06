@@ -2,6 +2,7 @@
 package chain
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -62,5 +63,25 @@ func TestSaveRejectsInvalidChain(t *testing.T) {
 
 	if _, err := os.Stat(filename); !os.IsNotExist(err) {
 		t.Fatal("invalid chain file should not be created")
+	}
+}
+func TestLoadRejectsTamperedChain(t *testing.T) {
+	c := New()
+	c.AddBlock("original data")
+	c.Blocks[1].Data = "tampered data"
+
+	data, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	filename := filepath.Join(t.TempDir(), "tampered-chain.json")
+
+	if err := os.WriteFile(filename, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(filename); err == nil {
+		t.Fatal("expected tampered chain to be rejected")
 	}
 }
