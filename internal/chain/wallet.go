@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -16,13 +17,16 @@ import (
 )
 
 const (
-	walletVersion = 1
-	walletKDF     = "scrypt"
-	walletN       = 1 << 15
-	walletR       = 8
-	walletP       = 1
-	walletKeySize = 32
-	walletSaltSize = 16
+	walletVersion      = 1
+	walletKDF          = "scrypt"
+	walletN            = 1 << 15
+	walletR            = 8
+	walletP            = 1
+	walletKeySize      = 32
+	walletSaltSize     = 16
+	walletNonceSize    = 12
+	walletMaxFileSize  = 16 * 1024
+	walletGCMTagSize   = 16
 )
 
 type encryptedWallet struct {
@@ -86,7 +90,7 @@ func SaveEncryptedWallet(
 		return fmt.Errorf("generate wallet salt: %w", err)
 	}
 
-	nonce := make([]byte, 12)
+	nonce := make([]byte, walletNonceSize)
 	if _, err := rand.Read(nonce); err != nil {
 		return fmt.Errorf("generate wallet nonce: %w", err)
 	}
@@ -135,6 +139,10 @@ func SaveEncryptedWallet(
 		return fmt.Errorf("encode wallet: %w", err)
 	}
 
+	if len(data) > walletMaxFileSize {
+		return fmt.Errorf("wallet file exceeds maximum size")
+	}
+
 	dir := filepath.Dir(filename)
 	tempFile, err := os.CreateTemp(dir, ".aichain-wallet-*")
 	if err != nil {
@@ -174,18 +182,40 @@ func LoadEncryptedWallet(
 	filename string,
 	password string,
 ) (*KeyPair, error) {
+	if filename == "" {
+		return nil, fmt.Errorf("wallet filename is required")
+	}
 	if err := validateWalletPassword(password); err != nil {
 		return nil, err
 	}
 
-	data, err := os.ReadFile(filename)
+	file, err := os.Open(filename)
+	if err != nil {
+		return nil, fmt.Errorf("open wallet: %w", err)
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(
+		io.LimitReader(file, walletMaxFileSize+1),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("read wallet: %w", err)
 	}
+	if len(data) > walletMaxFileSize {
+		return nil, fmt.Errorf("wallet file exceeds maximum size")
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
 
 	var wallet encryptedWallet
-	if err := json.Unmarshal(data, &wallet); err != nil {
+	if err := decoder.Decode(&wallet); err != nil {
 		return nil, fmt.Errorf("decode wallet: %w", err)
+	}
+
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return nil, fmt.Errorf("wallet contains trailing data")
 	}
 
 	if wallet.Version != walletVersion {
@@ -197,11 +227,14 @@ func LoadEncryptedWallet(
 	if len(wallet.Salt) != walletSaltSize {
 		return nil, fmt.Errorf("invalid wallet salt")
 	}
-	if len(wallet.Nonce) != 12 {
+	if len(wallet.Nonce) != walletNonceSize {
 		return nil, fmt.Errorf("invalid wallet nonce")
 	}
-	if wallet.Address == "" || len(wallet.Ciphertext) == 0 {
-		return nil, fmt.Errorf("invalid wallet data")
+	if wallet.Address == "" {
+		return nil, fmt.Errorf("invalid wallet address")
+	}
+	if len(wallet.Ciphertext) != ed25519.PrivateKeySize+walletGCMTagSize {
+		return nil, fmt.Errorf("invalid wallet ciphertext size")
 	}
 
 	encryptionKey, err := scrypt.Key(
@@ -263,4 +296,3 @@ func LoadEncryptedWallet(
 		PrivateKey: privateKey,
 	}, nil
 }
-
