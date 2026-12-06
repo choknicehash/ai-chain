@@ -34,6 +34,13 @@ func New() *Chain {
 	c.Blocks = append(c.Blocks, genesis)
 	return c
 }
+func nextBlockIndex(previous int) (int, error) {
+    if previous == math.MaxInt {
+        return 0, fmt.Errorf("block index overflow")
+    }
+
+    return previous + 1, nil
+}
 func (c *Chain) AddBlock(data string) (Block, error) {
 	if c == nil || len(c.Blocks) == 0 {
 		return Block{}, fmt.Errorf("chain has no genesis block")
