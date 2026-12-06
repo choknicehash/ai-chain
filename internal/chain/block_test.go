@@ -1,7 +1,10 @@
 
 package chain
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestNewCreatesGenesisBlock(t *testing.T) {
 	c := New()
