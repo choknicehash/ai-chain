@@ -85,3 +85,15 @@ func TestLoadRejectsTamperedChain(t *testing.T) {
 		t.Fatal("expected tampered chain to be rejected")
 	}
 }
+
+func TestLoadRejectsEmptyChain(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "empty-chain.json")
+
+	if err := os.WriteFile(filename, []byte("{}"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(filename); err == nil {
+		t.Fatal("expected empty chain to be rejected")
+	}
+}
