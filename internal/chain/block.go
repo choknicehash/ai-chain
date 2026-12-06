@@ -4,16 +4,18 @@ package chain
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"time"
 )
 
 type Block struct {
-	Index        int       `json:"index"`
-	Timestamp    time.Time `json:"timestamp"`
-	Data         string    `json:"data"`
-	PreviousHash string    `json:"previous_hash"`
-	Hash         string    `json:"hash"`
+	Index        int           `json:"index"`
+	Timestamp    time.Time     `json:"timestamp"`
+	Data         string        `json:"data"`
+	Transactions []Transaction `json:"transactions,omitempty"`
+	PreviousHash string        `json:"previous_hash"`
+	Hash         string        `json:"hash"`
 }
 
 type Chain struct {
@@ -45,38 +47,102 @@ func (c *Chain) AddBlock(data string) Block {
 	return block
 }
 
+func (c *Chain) AddTransactionBlock(
+	transactions []Transaction,
+) (Block, error) {
+	if c == nil || len(c.Blocks) == 0 {
+		return Block{}, fmt.Errorf("chain has no genesis block")
+	}
+
+	if len(transactions) == 0 {
+		return Block{}, fmt.Errorf("transaction list cannot be empty")
+	}
+
+	for i, tx := range transactions {
+		if err := tx.Validate(); err != nil {
+			return Block{}, fmt.Errorf(
+				"transaction %d is invalid: %w",
+				i,
+				err,
+			)
+		}
+	}
+
+	previous := c.Blocks[len(c.Blocks)-1]
+
+	block := Block{
+		Index:        previous.Index + 1,
+		Timestamp:    time.Now().UTC(),
+		Data:         "Transaction block",
+		Transactions: append([]Transaction(nil), transactions...),
+		PreviousHash: previous.Hash,
+	}
+
+	block.Hash = calculateHash(block)
+	c.Blocks = append(c.Blocks, block)
+
+	return block, nil
+}
+
 func (c *Chain) Validate() error {
 	if len(c.Blocks) == 0 {
 		return fmt.Errorf("chain has no genesis block")
 	}
+
 	for i, block := range c.Blocks {
 		if block.Hash != calculateHash(block) {
 			return fmt.Errorf("block %d has an invalid hash", i)
 		}
+
+		for j, tx := range block.Transactions {
+			if err := tx.Validate(); err != nil {
+				return fmt.Errorf(
+					"block %d transaction %d is invalid: %w",
+					i,
+					j,
+					err,
+				)
+			}
+		}
+
 		if i == 0 {
 			if block.Index != 0 || block.PreviousHash != "" {
 				return fmt.Errorf("invalid genesis block")
 			}
 			continue
 		}
+
 		previous := c.Blocks[i-1]
+
 		if block.Index != previous.Index+1 {
 			return fmt.Errorf("block %d has an invalid index", i)
 		}
+
 		if block.PreviousHash != previous.Hash {
-			return fmt.Errorf("block %d does not link to the previous block", i)
+			return fmt.Errorf(
+				"block %d does not link to the previous block",
+				i,
+			)
 		}
 	}
+
 	return nil
 }
 
 func calculateHash(block Block) string {
-	payload := fmt.Sprintf("%d|%s|%s|%s",
+	payload := fmt.Sprintf(
+		"%d|%s|%s|%s",
 		block.Index,
 		block.Timestamp.UTC().Format(time.RFC3339Nano),
 		block.Data,
 		block.PreviousHash,
 	)
+
+	if len(block.Transactions) > 0 {
+		transactionsJSON, _ := json.Marshal(block.Transactions)
+		payload += "|transactions:" + string(transactionsJSON)
+	}
+
 	sum := sha256.Sum256([]byte(payload))
 	return hex.EncodeToString(sum[:])
 }
