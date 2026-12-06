@@ -112,3 +112,19 @@ func TestValidateDetectsTransactionTampering(t *testing.T) {
 		t.Fatal("expected validation to detect transaction tampering")
 	}
 }
+
+func TestValidateRejectsNilChain(t *testing.T) {
+	var c *Chain
+
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected nil chain to be rejected")
+	}
+}
+
+func TestValidateRejectsEmptyChain(t *testing.T) {
+	c := &Chain{}
+
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected empty chain to be rejected")
+	}
+}
