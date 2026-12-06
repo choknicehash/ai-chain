@@ -35,7 +35,7 @@ func TestAddBlockLinksAndValidates(t *testing.T) {
 
 func TestValidateDetectsTampering(t *testing.T) {
 	c := New()
-	c.AddBlock("original data")
+	mustAddBlock(t, c, "original data")
 	c.Blocks[1].Data = "tampered data"
 
 	if err := c.Validate(); err == nil {
@@ -131,7 +131,7 @@ func TestValidateRejectsEmptyChain(t *testing.T) {
 
 func TestValidateRejectsInsufficientBalance(t *testing.T) {
 	c := New()
-	c.AddBlock("invalid ledger")
+	mustAddBlock(t, c, "invalid ledger")
 
 	c.Blocks[1].Transactions = []Transaction{
 		{From: "Alice", To: "Bob", Amount: 10},
