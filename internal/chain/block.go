@@ -175,12 +175,19 @@ func (c *Chain) Validate() error {
 		}
 
 		if i == 0 {
-			if block.Index != 0 || block.PreviousHash != "" {
-				return fmt.Errorf("invalid genesis block")
-			}
+    expectedTimestamp := time.Unix(0, 0).UTC()
 
-			continue
-		}
+    if block.Index != 0 ||
+        block.PreviousHash != "" ||
+        block.Timestamp.IsZero() ||
+        !block.Timestamp.Equal(expectedTimestamp) ||
+        block.Data != "AI Chain Genesis" ||
+        len(block.Transactions) != 0 {
+        return fmt.Errorf("invalid genesis block")
+    }
+
+    continue
+}
 
 		previous := c.Blocks[i-1]
 
