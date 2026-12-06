@@ -168,10 +168,14 @@ func (c *Chain) Validate() error {
 
 		previous := c.Blocks[i-1]
 
-		if block.Index != previous.Index+1 {
-			return fmt.Errorf("block %d has an invalid index", i)
-		}
+		expectedIndex, err := nextBlockIndex(previous.Index)
+if err != nil {
+    return fmt.Errorf("block %d has an invalid index: %w", i, err)
+}
 
+if block.Index != expectedIndex {
+    return fmt.Errorf("block %d has an invalid index", i)
+}
 		if block.PreviousHash != previous.Hash {
 			return fmt.Errorf(
 				"block %d does not link to the previous block",
