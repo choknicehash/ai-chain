@@ -69,19 +69,23 @@ func (t *Transaction) Sign(keyPair *KeyPair) error {
 		return fmt.Errorf("key pair is nil")
 	}
 
-	if err := t.Validate(); err != nil {
-		return err
-	}
-
 	address, err := AddressFromPublicKey(keyPair.PublicKey)
 	if err != nil {
 		return err
 	}
 
-	t.From = address
-	t.PublicKey = append(ed25519.PublicKey(nil), keyPair.PublicKey...)
+	candidate := *t
+	candidate.From = address
+	candidate.PublicKey = append(
+		ed25519.PublicKey(nil),
+		keyPair.PublicKey...,
+	)
 
-	payload, err := t.signingPayload()
+	if err := candidate.Validate(); err != nil {
+		return err
+	}
+
+	payload, err := candidate.signingPayload()
 	if err != nil {
 		return err
 	}
@@ -91,7 +95,8 @@ func (t *Transaction) Sign(keyPair *KeyPair) error {
 		return err
 	}
 
-	t.Signature = signature
+	candidate.Signature = signature
+	*t = candidate
 
 	return nil
 }
