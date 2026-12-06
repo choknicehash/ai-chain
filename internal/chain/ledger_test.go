@@ -141,4 +141,38 @@ func TestCalculateBalancesRejectsMalformedTransaction(t *testing.T) {
 		t.Fatal("expected nil balances after invalid transaction")
 	}
 }
+func TestCalculateBalancesProcessesTransactionsInOrder(t *testing.T) {
+	c := New()
 
+	_, err := c.AddTransactionBlock([]Transaction{
+		{From: "Faucet", To: "Alice", Amount: 100},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = c.AddTransactionBlock([]Transaction{
+		{From: "Alice", To: "Bob", Amount: 60},
+		{From: "Bob", To: "Charlie", Amount: 20},
+	})
+	if err != nil {
+		t.Fatalf("expected sequential transactions to succeed: %v", err)
+	}
+
+	balances, err := c.calculateBalances()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if balances["Alice"] != 40 {
+		t.Errorf("Alice balance = %d, want 40", balances["Alice"])
+	}
+
+	if balances["Bob"] != 40 {
+		t.Errorf("Bob balance = %d, want 40", balances["Bob"])
+	}
+
+	if balances["Charlie"] != 20 {
+		t.Errorf("Charlie balance = %d, want 20", balances["Charlie"])
+	}
+}
