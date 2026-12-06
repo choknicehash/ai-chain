@@ -116,14 +116,8 @@ func (c *Chain) AddTransactionBlock(
 }
 
 func (c *Chain) Validate() error {
-	
-func (c *Chain) Validate() error {
 	if c == nil {
 		return fmt.Errorf("chain is nil")
-	}
-
-	if len(c.Blocks) == 0 {
-		return fmt.Errorf("chain has no genesis block")
 	}
 
 	if len(c.Blocks) == 0 {
@@ -169,6 +163,7 @@ func (c *Chain) Validate() error {
 
 	return nil
 }
+
 
 func calculateHash(block Block) string {
 	payload := fmt.Sprintf(
