@@ -88,3 +88,12 @@ func TestBalanceRejectsTamperedChain(t *testing.T) {
 		t.Fatal("expected balance to reject tampered chain")
 	}
 }
+
+func TestBalanceRejectsAddressSurroundingWhitespace(t *testing.T) {
+	c := New()
+
+	_, err := c.Balance(" Alice ")
+	if err == nil {
+		t.Fatal("expected error for address with surrounding whitespace")
+	}
+}
