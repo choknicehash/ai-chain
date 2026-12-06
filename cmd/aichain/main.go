@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 
@@ -10,14 +11,30 @@ import (
 )
 
 func main() {
-	blockchain := chain.New()
+	const filename = "chain.json"
+
+	blockchain, err := chain.LoadFromFile(filename)
+
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintln(os.Stderr, "Blockchain loading failed:", err)
+			os.Exit(1)
+		}
+
+		fmt.Println("Creating new AI Chain...")
+		blockchain = chain.New()
+	} else {
+		fmt.Println("Existing AI Chain loaded.")
+	}
 
 	blockchain.AddBlock("AI Chain is running")
 
-	if err := blockchain.Validate(); err != nil {
-		fmt.Fprintln(os.Stderr, "Blockchain validation failed:", err)
+	if err := blockchain.SaveToFile(filename); err != nil {
+		fmt.Fprintln(os.Stderr, "Blockchain saving failed:", err)
 		os.Exit(1)
 	}
+
+	fmt.Println("Blockchain saved successfully.")
 
 	output, err := json.MarshalIndent(blockchain, "", "  ")
 	if err != nil {
