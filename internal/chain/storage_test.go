@@ -10,8 +10,9 @@ import (
 
 func TestSaveAndLoadChain(t *testing.T) {
 	c := New()
-	c.AddBlock("first transaction")
-	c.AddBlock("second transaction")
+	mustAddBlock(t, c, "first transaction")
+mustAddBlock(t, c, "second transaction")
+mustAddBlock(t, c, "original data")
 
 	filename := filepath.Join(t.TempDir(), "chain.json")
 
