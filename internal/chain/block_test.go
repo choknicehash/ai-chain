@@ -19,8 +19,7 @@ func TestNewCreatesGenesisBlock(t *testing.T) {
 
 func TestAddBlockLinksAndValidates(t *testing.T) {
 	c := New()
-	first := c.AddBlock("first transaction")
-	second := c.AddBlock("second transaction")
+	mustAddBlock(t, c, "original data")
 
 	if first.PreviousHash != c.Blocks[0].Hash {
 		t.Fatal("first block does not link to genesis")
@@ -141,4 +140,29 @@ func TestValidateRejectsInsufficientBalance(t *testing.T) {
 	if err := c.Validate(); err == nil {
 		t.Fatal("expected validation to reject insufficient balance")
 	}
+}
+func mustAddBlock(t *testing.T, c *Chain, data string) Block {
+    t.Helper()
+
+    block, err := c.AddBlock(data)
+    if err != nil {
+        t.Fatalf("unexpected AddBlock error: %v", err)
+    }
+
+    return block
+}
+func TestAddBlockRejectsNilChain(t *testing.T) {
+    var c *Chain
+
+    if _, err := c.AddBlock("test"); err == nil {
+        t.Fatal("expected nil chain to be rejected")
+    }
+}
+
+func TestAddBlockRejectsEmptyChain(t *testing.T) {
+    c := &Chain{}
+
+    if _, err := c.AddBlock("test"); err == nil {
+        t.Fatal("expected empty chain to be rejected")
+    }
 }
