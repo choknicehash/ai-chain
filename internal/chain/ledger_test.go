@@ -48,6 +48,55 @@ func TestCalculateBalancesRejectsOverspending(t *testing.T) {
 	}
 }
 
+func TestAddTransactionBlockIsAtomic(t *testing.T) {
+	aliceKey, alice := newTestWallet(t)
+	bobKey, bob := newTestWallet(t)
+	_, charlie := newTestWallet(t)
+
+	c, err := NewWithAllocations(map[string]uint64{alice: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first := signedTestTx(t, aliceKey, bob, 30)
+	second := signedTestTx(t, bobKey, charlie, 40)
+
+	if _, err := c.AddTransactionBlock([]Transaction{first, second}); err == nil {
+		t.Fatal("expected batch with overspending to fail")
+	}
+
+	if len(c.Blocks) != 1 {
+		t.Fatalf("block count = %d, want 1", len(c.Blocks))
+	}
+
+	tests := []struct {
+		address string
+		want    uint64
+	}{
+		{alice, 100},
+		{bob, 0},
+		{charlie, 0},
+	}
+
+	for _, test := range tests {
+		got, err := c.Balance(test.address)
+		if err != nil {
+			t.Fatalf("Balance(%s): %v", test.address, err)
+		}
+		if got != test.want {
+			t.Errorf("Balance(%s) = %d, want %d", test.address, got, test.want)
+		}
+	}
+
+	nonce, err := c.NextNonce(alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nonce != 0 {
+		t.Fatalf("Alice nonce = %d, want 0", nonce)
+	}
+}
+
 func TestCalculateBalancesRejectsNilChain(t *testing.T) {
 	var c *Chain
 
