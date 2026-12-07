@@ -10,19 +10,30 @@ import (
 	"github.com/choknicehash/ai-chain/internal/chain"
 )
 
+func loadOrCreateChain(filename string) (*chain.Chain, bool, error) {
+	blockchain, err := chain.LoadFromFile(filename)
+	if err == nil {
+		return blockchain, false, nil
+	}
+
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, false, fmt.Errorf("blockchain loading failed: %w", err)
+	}
+
+	return chain.New(), true, nil
+}
+
 func main() {
 	const filename = "chain.json"
 
-	blockchain, err := chain.LoadFromFile(filename)
-
+	blockchain, created, err := loadOrCreateChain(filename)
 	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			fmt.Fprintln(os.Stderr, "Blockchain loading failed:", err)
-			os.Exit(1)
-		}
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 
+	if created {
 		fmt.Println("Creating new AI Chain...")
-		blockchain = chain.New()
 	} else {
 		fmt.Println("Existing AI Chain loaded.")
 	}
@@ -31,8 +42,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Blockchain saving failed:", err)
 		os.Exit(1)
 	}
-
-	fmt.Println("Blockchain saved successfully.")
 
 	output, err := json.MarshalIndent(blockchain, "", "  ")
 	if err != nil {
