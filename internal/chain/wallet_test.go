@@ -302,3 +302,34 @@ func TestEncryptedWalletRejectsMalformedJSON(t *testing.T) {
 		t.Fatal("wallet with malformed JSON was accepted")
 	}
 }
+func TestEncryptedWalletRejectsModifiedAddress(t *testing.T) {
+	_, filename := createTestWallet(t)
+
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var wallet encryptedWallet
+	if err := json.Unmarshal(data, &wallet); err != nil {
+		t.Fatal(err)
+	}
+
+	wallet.Address = wallet.Address + "x"
+
+	modifiedData, err := json.Marshal(wallet)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filename, modifiedData, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet with modified address was accepted")
+	}
+}
