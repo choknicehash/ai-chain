@@ -5,22 +5,67 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 func (c *Chain) SaveToFile(filename string) error {
+	if c == nil {
+		return fmt.Errorf("cannot save nil chain")
+	}
+	if filename == "" {
+		return fmt.Errorf("filename cannot be empty")
+	}
 	if err := c.Validate(); err != nil {
 		return fmt.Errorf("cannot save invalid chain: %w", err)
 	}
 
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
-		return err
+		return fmt.Errorf("cannot encode chain: %w", err)
 	}
 
-	return os.WriteFile(filename, data, 0644)
+	dir := filepath.Dir(filename)
+	base := filepath.Base(filename)
+
+	tmp, err := os.CreateTemp(dir, "."+base+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("cannot create temporary chain file: %w", err)
+	}
+
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+
+	if err := tmp.Chmod(0600); err != nil {
+		tmp.Close()
+		return fmt.Errorf("cannot set chain file permissions: %w", err)
+	}
+
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return fmt.Errorf("cannot write temporary chain file: %w", err)
+	}
+
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("cannot sync temporary chain file: %w", err)
+	}
+
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("cannot close temporary chain file: %w", err)
+	}
+
+	if err := os.Rename(tmpName, filename); err != nil {
+		return fmt.Errorf("cannot replace chain file: %w", err)
+	}
+
+	return nil
 }
 
 func LoadFromFile(filename string) (*Chain, error) {
+	if filename == "" {
+		return nil, fmt.Errorf("filename cannot be empty")
+	}
+
 	data, err := os.ReadFile(filename)
 	if err != nil {
 		return nil, err
@@ -28,7 +73,7 @@ func LoadFromFile(filename string) (*Chain, error) {
 
 	var blockchain Chain
 	if err := json.Unmarshal(data, &blockchain); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot decode chain file: %w", err)
 	}
 
 	if err := blockchain.Validate(); err != nil {
