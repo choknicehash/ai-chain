@@ -109,15 +109,18 @@ func TestAddBlockLinksAndValidates(t *testing.T) {
 	}
 }
 
+
 func TestAddTransactionBlockRequiresSignature(t *testing.T) {
+	_, sender := newTestWallet(t)
 	_, receiver := newTestWallet(t)
-	c, err := NewWithAllocations(map[string]uint64{"Alice": 100})
+
+	c, err := NewWithAllocations(map[string]uint64{sender: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	_, err = c.AddTransactionBlock([]Transaction{
-		{From: "Alice", To: receiver, Amount: 10},
+		{From: sender, To: receiver, Amount: 10},
 	})
 	if err == nil {
 		t.Fatal("unsigned transaction should be rejected")
@@ -126,6 +129,7 @@ func TestAddTransactionBlockRequiresSignature(t *testing.T) {
 		t.Fatal("chain changed after rejected transaction")
 	}
 }
+
 
 func TestAddTransactionBlockRejectsFaucet(t *testing.T) {
 	_, receiver := newTestWallet(t)
