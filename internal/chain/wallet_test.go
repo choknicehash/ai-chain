@@ -274,3 +274,14 @@ func TestEncryptedWalletRejectsSymbolicLink(t *testing.T) {
 		t.Fatal("wallet loader accepted a symbolic link")
 	}
 }
+
+func TestEncryptedWalletRejectsDirectory(t *testing.T) {
+	dir := t.TempDir()
+
+	if _, err := LoadEncryptedWallet(
+		dir,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet loader accepted a directory")
+	}
+}
