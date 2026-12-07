@@ -32,6 +32,12 @@ func (t Transaction) Validate() error {
 	if t.To != strings.TrimSpace(t.To) {
 		return fmt.Errorf("transaction receiver has surrounding whitespace")
 	}
+	if err := validateAccountAddress(t.From); err != nil {
+		return fmt.Errorf("invalid transaction sender: %w", err)
+	}
+	if err := validateAccountAddress(t.To); err != nil {
+		return fmt.Errorf("invalid transaction receiver: %w", err)
+	}
 	if t.From == t.To {
 		return fmt.Errorf("sender and receiver must be different")
 	}
@@ -57,12 +63,12 @@ func (t Transaction) signingPayload(chainID string) ([]byte, error) {
 	}
 
 	payload := struct {
-		Domain   string `json:"domain"`
-		ChainID  string `json:"chain_id"`
-		From     string `json:"from"`
-		To       string `json:"to"`
-		Amount   uint64 `json:"amount"`
-		Nonce    uint64 `json:"nonce"`
+		Domain  string `json:"domain"`
+		ChainID string `json:"chain_id"`
+		From    string `json:"from"`
+		To      string `json:"to"`
+		Amount  uint64 `json:"amount"`
+		Nonce   uint64 `json:"nonce"`
 	}{
 		Domain:  "AI-CHAIN-TRANSACTION-V3",
 		ChainID: chainID,
