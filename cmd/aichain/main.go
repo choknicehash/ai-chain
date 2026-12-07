@@ -27,11 +27,6 @@ func main() {
 		fmt.Println("Existing AI Chain loaded.")
 	}
 
-	if _, err := blockchain.AddBlock("AI Chain is running"); err != nil {
-    fmt.Fprintln(os.Stderr, "Block creation failed:", err)
-    os.Exit(1)
-}
-
 	if err := blockchain.SaveToFile(filename); err != nil {
 		fmt.Fprintln(os.Stderr, "Blockchain saving failed:", err)
 		os.Exit(1)
