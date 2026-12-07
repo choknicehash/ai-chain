@@ -341,3 +341,42 @@ func TestEncryptedWalletRejectsModifiedAddress(t *testing.T) {
 		t.Fatal("wallet with modified address was accepted")
 	}
 }
+func TestEncryptedWalletRejectsUnsupportedVersion(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(
+		filename,
+		keyPair,
+		testWalletPassword,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var wallet encryptedWallet
+	if err := json.Unmarshal(data, &wallet); err != nil {
+		t.Fatal(err)
+	}
+
+	wallet.Version = walletVersion + 1
+
+	modifiedData, err := json.Marshal(wallet)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filename, modifiedData, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet with unsupported version was accepted")
+	}
+}
