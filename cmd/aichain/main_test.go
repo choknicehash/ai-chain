@@ -2,10 +2,9 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
-
-	
 )
 
 func TestLoadOrCreateChainPreservesExistingBlocks(t *testing.T) {
@@ -50,3 +49,34 @@ func TestLoadOrCreateChainPreservesExistingBlocks(t *testing.T) {
 	}
 }
 
+func TestLoadOrCreateChainRejectsCorruptExistingFile(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "chain.json")
+	original := []byte("{ invalid blockchain data")
+
+	if err := os.WriteFile(filename, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	blockchain, created, err := loadOrCreateChain(filename)
+
+	if err == nil {
+		t.Fatal("expected an error for corrupt blockchain data")
+	}
+
+	if created {
+		t.Fatal("must not create a new chain over a corrupt file")
+	}
+
+	if blockchain != nil {
+		t.Fatal("expected no blockchain to be returned")
+	}
+
+	after, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(after) != string(original) {
+		t.Fatal("corrupt file was unexpectedly modified")
+	}
+}
