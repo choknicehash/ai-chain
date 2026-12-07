@@ -65,4 +65,12 @@ func TestValidateRejectsTamperedGenesisSupply(t *testing.T) {
 		t.Fatal("expected excessive genesis supply to be rejected")
 	}
 }
+func TestGenesisRejectsInvalidAddressFormat(t *testing.T) {
+	_, err := NewWithAllocations(map[string]uint64{
+		"Alice": 100,
+	})
 
+	if err == nil {
+		t.Fatal("genesis should reject addresses that are not valid AI Chain addresses")
+	}
+}
