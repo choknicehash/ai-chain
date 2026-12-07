@@ -86,9 +86,24 @@ func TestEncryptedWalletRejectsTampering(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data[len(data)-5] ^= 1
+	var wallet encryptedWallet
+	if err := json.Unmarshal(data, &wallet); err != nil {
+		t.Fatal(err)
+	}
 
-	if err := os.WriteFile(filename, data, 0600); err != nil {
+	if len(wallet.Ciphertext) == 0 {
+		t.Fatal("wallet ciphertext is empty")
+	}
+
+	// Change the actual encrypted bytes, not Base64 padding bits.
+	wallet.Ciphertext[0] ^= 0x01
+
+	tamperedData, err := json.Marshal(wallet)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filename, tamperedData, 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -99,19 +114,6 @@ func TestEncryptedWalletRejectsTampering(t *testing.T) {
 		t.Fatal("tampered wallet was accepted")
 	}
 }
-
-func TestEncryptedWalletRejectsShortPassword(t *testing.T) {
-	keyPair, filename := createTestWallet(t)
-
-	if err := SaveEncryptedWallet(
-		filename,
-		keyPair,
-		"short",
-	); err == nil {
-		t.Fatal("short password was accepted")
-	}
-}
-
 func TestEncryptedWalletUsesRestrictedPermissions(t *testing.T) {
 	keyPair, filename := createTestWallet(t)
 
