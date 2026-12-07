@@ -1,73 +1,61 @@
 
 package chain
 
-import (
-	"testing"
-)
+import "testing"
 
 func TestTransactionValidate(t *testing.T) {
 	tests := []struct {
 		name    string
-		tx      Transaction
+		mutate  func(*Transaction, string, string)
 		wantErr bool
 	}{
-		{
-			name: "valid transaction",
-			tx: Transaction{
-				From:   "Alice",
-				To:     "Bob",
-				Amount: 100,
-			},
-		},
+		{name: "valid transaction"},
 		{
 			name: "missing sender",
-			tx: Transaction{
-				To:     "Bob",
-				Amount: 100,
+			mutate: func(tx *Transaction, _, _ string) {
+				tx.From = ""
 			},
 			wantErr: true,
 		},
 		{
 			name: "missing receiver",
-			tx: Transaction{
-				From:   "Alice",
-				Amount: 100,
+			mutate: func(tx *Transaction, _, _ string) {
+				tx.To = ""
 			},
 			wantErr: true,
 		},
 		{
 			name: "same sender and receiver",
-			tx: Transaction{
-				From:   "Alice",
-				To:     "Alice",
-				Amount: 100,
+			mutate: func(tx *Transaction, from, _ string) {
+				tx.To = from
 			},
 			wantErr: true,
 		},
 		{
 			name: "sender has surrounding whitespace",
-			tx: Transaction{
-				From:   " Alice ",
-				To:     "Bob",
-				Amount: 100,
+			mutate: func(tx *Transaction, _, _ string) {
+				tx.From = " " + tx.From
 			},
 			wantErr: true,
 		},
 		{
 			name: "receiver has surrounding whitespace",
-			tx: Transaction{
-				From:   "Alice",
-				To:     " Bob ",
-				Amount: 100,
+			mutate: func(tx *Transaction, _, _ string) {
+				tx.To = " " + tx.To
+			},
+			wantErr: true,
+		},
+		{
+			name: "malformed receiver",
+			mutate: func(tx *Transaction, _, _ string) {
+				tx.To = "not-an-address"
 			},
 			wantErr: true,
 		},
 		{
 			name: "zero amount",
-			tx: Transaction{
-				From:   "Alice",
-				To:     "Bob",
-				Amount: 0,
+			mutate: func(tx *Transaction, _, _ string) {
+				tx.Amount = 0
 			},
 			wantErr: true,
 		},
@@ -75,7 +63,20 @@ func TestTransactionValidate(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			err := test.tx.Validate()
+			_, from := newTestWallet(t)
+			_, to := newTestWallet(t)
+
+			tx := Transaction{
+				From:   from,
+				To:     to,
+				Amount: 100,
+			}
+
+			if test.mutate != nil {
+				test.mutate(&tx, from, to)
+			}
+
+			err := tx.Validate()
 
 			if test.wantErr && err == nil {
 				t.Fatal("expected validation error")
@@ -96,8 +97,10 @@ func createSignedTestTransaction(t *testing.T) (Transaction, *KeyPair) {
 		t.Fatal(err)
 	}
 
+	_, recipient := newTestWallet(t)
+
 	tx := Transaction{
-		To:     "Bob",
+		To:     recipient,
 		Amount: 100,
 	}
 
@@ -114,8 +117,10 @@ func TestTransactionSignDerivesSenderAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	_, recipient := newTestWallet(t)
+
 	tx := Transaction{
-		To:     "Bob",
+		To:     recipient,
 		Amount: 100,
 	}
 
@@ -147,11 +152,22 @@ func TestTransactionVerifyAuthorization(t *testing.T) {
 
 func TestTransactionRejectsTamperedReceiver(t *testing.T) {
 	tx, _ := createSignedTestTransaction(t)
+	_, anotherReceiver := newTestWallet(t)
 
-	tx.To = "Charlie"
+	tx.To = anotherReceiver
 
 	if err := tx.VerifyAuthorization(); err == nil {
 		t.Fatal("transaction with tampered receiver was accepted")
+	}
+}
+
+func TestTransactionRejectsMalformedReceiver(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	tx.To = "not-an-address"
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("transaction with malformed receiver was accepted")
 	}
 }
 
