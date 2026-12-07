@@ -68,6 +68,93 @@ func validateKeyPair(keyPair *KeyPair) (string, error) {
 	return AddressFromPublicKey(keyPair.PublicKey)
 }
 
+// rejectDuplicateJSONKeys recursively rejects duplicate object keys.
+func rejectDuplicateJSONKeys(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+
+	var parseValue func() error
+
+	parseValue = func() error {
+		token, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+
+		delim, isDelim := token.(json.Delim)
+		if !isDelim {
+			return nil
+		}
+
+		switch delim {
+		case '{':
+			seen := make(map[string]struct{})
+
+			for decoder.More() {
+				keyToken, err := decoder.Token()
+				if err != nil {
+					return err
+				}
+
+				key, ok := keyToken.(string)
+				if !ok {
+					return fmt.Errorf("invalid JSON object key")
+				}
+
+				if _, exists := seen[key]; exists {
+					return fmt.Errorf("duplicate JSON field: %s", key)
+				}
+				seen[key] = struct{}{}
+
+				if err := parseValue(); err != nil {
+					return err
+				}
+			}
+
+			end, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if end != json.Delim('}') {
+				return fmt.Errorf("invalid JSON object ending")
+			}
+
+		case '[':
+			for decoder.More() {
+				if err := parseValue(); err != nil {
+					return err
+				}
+			}
+
+			end, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if end != json.Delim(']') {
+				return fmt.Errorf("invalid JSON array ending")
+			}
+
+		default:
+			return fmt.Errorf("unexpected JSON delimiter")
+		}
+
+		return nil
+	}
+
+	if err := parseValue(); err != nil {
+		return fmt.Errorf("invalid wallet JSON: %w", err)
+	}
+
+	if _, err := decoder.Token(); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("wallet contains trailing JSON data")
+		}
+		return fmt.Errorf("invalid trailing wallet data: %w", err)
+	}
+
+	return nil
+}
+
 // SaveEncryptedWallet saves an encrypted wallet and permits replacement.
 func SaveEncryptedWallet(filename string, keyPair *KeyPair, password string) error {
 	return saveEncryptedWallet(filename, keyPair, password, false)
@@ -103,16 +190,16 @@ func saveEncryptedWallet(
 	}
 
 	passwordBytes := []byte(password)
-defer clear(passwordBytes)
+	defer clear(passwordBytes)
 
-encryptionKey, err := scrypt.Key(
-	passwordBytes,
-	salt,
-	walletN,
-	walletR,
-	walletP,
-	walletKeySize,
-)
+	encryptionKey, err := scrypt.Key(
+		passwordBytes,
+		salt,
+		walletN,
+		walletR,
+		walletP,
+		walletKeySize,
+	)
 	if err != nil {
 		return fmt.Errorf("derive wallet key: %w", err)
 	}
@@ -206,11 +293,33 @@ func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
 		return nil, err
 	}
 
+	infoBefore, err := os.Lstat(filename)
+	if err != nil {
+		return nil, fmt.Errorf("inspect wallet file: %w", err)
+	}
+	if infoBefore.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("wallet file must not be a symbolic link")
+	}
+	if !infoBefore.Mode().IsRegular() {
+		return nil, fmt.Errorf("wallet path must be a regular file")
+	}
+	if infoBefore.Size() > walletMaxFileSize {
+		return nil, fmt.Errorf("wallet file exceeds maximum size")
+	}
+
 	file, err := os.Open(filename)
 	if err != nil {
 		return nil, fmt.Errorf("open wallet: %w", err)
 	}
 	defer file.Close()
+
+	infoAfter, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("inspect opened wallet: %w", err)
+	}
+	if !infoAfter.Mode().IsRegular() || !os.SameFile(infoBefore, infoAfter) {
+		return nil, fmt.Errorf("wallet file changed during inspection")
+	}
 
 	data, err := io.ReadAll(io.LimitReader(file, walletMaxFileSize+1))
 	if err != nil {
@@ -218,6 +327,10 @@ func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
 	}
 	if len(data) > walletMaxFileSize {
 		return nil, fmt.Errorf("wallet file exceeds maximum size")
+	}
+
+	if err := rejectDuplicateJSONKeys(data); err != nil {
+		return nil, fmt.Errorf("wallet JSON validation failed: %w", err)
 	}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -253,16 +366,16 @@ func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
 	}
 
 	passwordBytes := []byte(password)
-defer clear(passwordBytes)
+	defer clear(passwordBytes)
 
-encryptionKey, err := scrypt.Key(
-	passwordBytes,
-	wallet.Salt,
-	walletN,
-	walletR,
-	walletP,
-	walletKeySize,
-)
+	encryptionKey, err := scrypt.Key(
+		passwordBytes,
+		wallet.Salt,
+		walletN,
+		walletR,
+		walletP,
+		walletKeySize,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("derive wallet key: %w", err)
 	}
