@@ -231,3 +231,86 @@ func TestSaveUsesRestrictiveFilePermissions(t *testing.T) {
 		t.Fatalf("expected file permissions 0600, got %04o", got)
 	}
 }
+
+func TestLoadRejectsDuplicateJSONKeys(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "duplicate.json")
+	data := []byte(`{"chain_id":"ai-chain-local-v1","chain_id":"other","blocks":[]}`)
+
+	if err := os.WriteFile(filename, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(filename); err == nil {
+		t.Fatal("expected duplicate JSON keys to be rejected")
+	}
+}
+
+func TestLoadRejectsUnknownJSONFields(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "unknown.json")
+	data := []byte(`{"chain_id":"ai-chain-local-v1","blocks":[],"unexpected":true}`)
+
+	if err := os.WriteFile(filename, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(filename); err == nil {
+		t.Fatal("expected unknown JSON fields to be rejected")
+	}
+}
+
+func TestLoadRejectsTrailingJSON(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "trailing.json")
+	data := []byte(`{} {}`)
+
+	if err := os.WriteFile(filename, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(filename); err == nil {
+		t.Fatal("expected trailing JSON data to be rejected")
+	}
+}
+
+func TestLoadRejectsSymbolicLink(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "target.json")
+	link := filepath.Join(t.TempDir(), "link.json")
+
+	c := New()
+	data, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(target, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(link); err == nil {
+		t.Fatal("expected symbolic link to be rejected")
+	}
+}
+
+func TestLoadRejectsDirectory(t *testing.T) {
+	dir := t.TempDir()
+
+	if _, err := LoadFromFile(dir); err == nil {
+		t.Fatal("expected directory to be rejected")
+	}
+}
+
+func TestLoadRejectsOversizedFile(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "oversized.json")
+	data := make([]byte, 16*1024*1024+1)
+
+	if err := os.WriteFile(filename, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadFromFile(filename); err == nil {
+		t.Fatal("expected oversized file to be rejected")
+	}
+}
