@@ -6,6 +6,11 @@ import (
 	"testing"
 )
 
+const (
+	testAddressAlice = "aic_0000000000000000000000000000000000000000000000000000000000000000"
+	testAddressBob   = "aic_1111111111111111111111111111111111111111111111111111111111111111"
+)
+
 func TestMaxSupplyConstant(t *testing.T) {
 	if MaxSupply != math.MaxUint64 {
 		t.Fatalf(
@@ -18,7 +23,7 @@ func TestMaxSupplyConstant(t *testing.T) {
 
 func TestGenesisAllowsMaximumSupply(t *testing.T) {
 	allocations := map[string]uint64{
-		"Alice": MaxSupply,
+		testAddressAlice: MaxSupply,
 	}
 
 	c, err := NewWithAllocations(allocations)
@@ -30,7 +35,7 @@ func TestGenesisAllowsMaximumSupply(t *testing.T) {
 		t.Fatalf("chain should be valid: %v", err)
 	}
 
-	balance, err := c.Balance("Alice")
+	balance, err := c.Balance(testAddressAlice)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,8 +47,8 @@ func TestGenesisAllowsMaximumSupply(t *testing.T) {
 
 func TestGenesisRejectsSupplyOverflow(t *testing.T) {
 	allocations := map[string]uint64{
-		"Alice": MaxSupply,
-		"Bob":   1,
+		testAddressAlice: MaxSupply,
+		testAddressBob:   1,
 	}
 
 	if _, err := NewWithAllocations(allocations); err == nil {
@@ -55,8 +60,8 @@ func TestValidateRejectsTamperedGenesisSupply(t *testing.T) {
 	c := New()
 
 	c.Blocks[0].GenesisAllocations = map[string]uint64{
-		"Alice": MaxSupply,
-		"Bob":   1,
+		testAddressAlice: MaxSupply,
+		testAddressBob:   1,
 	}
 
 	c.Blocks[0].Hash = calculateHash(c.Blocks[0])
@@ -65,6 +70,7 @@ func TestValidateRejectsTamperedGenesisSupply(t *testing.T) {
 		t.Fatal("expected excessive genesis supply to be rejected")
 	}
 }
+
 func TestGenesisRejectsInvalidAddressFormat(t *testing.T) {
 	_, err := NewWithAllocations(map[string]uint64{
 		"Alice": 100,
