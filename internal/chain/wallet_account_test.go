@@ -116,10 +116,12 @@ func TestSignTransactionWithWalletRejectsWrongChainID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tx := &Transaction{
-		To:     "aic_receiver",
-		Amount: 100,
-	}
+	_, recipientAddress := newTestWallet(t)
+
+tx := &Transaction{
+    To:     recipientAddress,
+    Amount: 100,
+}
 
 	if err := SignTransactionWithWallet(
 		filename,
