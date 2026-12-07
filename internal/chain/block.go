@@ -101,6 +101,22 @@ func nextBlockIndex(previous int) (int, error) {
 	return previous + 1, nil
 }
 
+// cloneTransactions creates independent copies of transaction byte slices.
+func cloneTransactions(transactions []Transaction) []Transaction {
+	if transactions == nil {
+		return nil
+	}
+
+	cloned := make([]Transaction, len(transactions))
+	for i, tx := range transactions {
+		cloned[i] = tx
+		cloned[i].PublicKey = append([]byte(nil), tx.PublicKey...)
+		cloned[i].Signature = append([]byte(nil), tx.Signature...)
+	}
+
+	return cloned
+}
+
 func (c *Chain) AddBlock(data string) (Block, error) {
 	if c == nil || len(c.Blocks) == 0 {
 		return Block{}, fmt.Errorf("chain has no genesis block")
@@ -174,7 +190,7 @@ func (c *Chain) AddTransactionBlock(
 		Timestamp:    time.Now().UTC(),
 		Data:         "Transaction block",
 		ChainID:      c.ChainID,
-		Transactions: append([]Transaction(nil), transactions...),
+		Transactions: cloneTransactions(transactions),
 		PreviousHash: previous.Hash,
 	}
 
@@ -182,7 +198,7 @@ func (c *Chain) AddTransactionBlock(
 	c.Blocks = append(c.Blocks, block)
 
 	result := block
-	result.Transactions = append([]Transaction(nil), block.Transactions...)
+	result.Transactions = cloneTransactions(block.Transactions)
 
 	return result, nil
 }
