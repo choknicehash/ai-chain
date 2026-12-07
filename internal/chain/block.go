@@ -270,17 +270,12 @@ func (c *Chain) Validate() error {
 				i,
 			)
 		}
-		if block.Timestamp.Before(previous.Timestamp) {
+				if block.Timestamp.Before(previous.Timestamp) {
 			return fmt.Errorf(
 				"block %d has a timestamp before the previous block",
 				i,
 			)
 		}
-    return fmt.Errorf(
-        "block %d has a timestamp before the previous block",
-        i,
-    )
-}
 		for j, tx := range block.Transactions {
 			if err := tx.VerifyAuthorizationForChain(c.ChainID); err != nil {
 				return fmt.Errorf(
