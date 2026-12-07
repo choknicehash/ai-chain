@@ -4,6 +4,7 @@ package chain
 import (
 	"math"
 	"testing"
+	"time"
 )
 
 func newTestWallet(t *testing.T) (*KeyPair, string) {
@@ -295,5 +296,28 @@ func TestAddTransactionBlockReturnsIndependentTransactionBytes(t *testing.T) {
 
 	if err := c.Validate(); err != nil {
 		t.Fatalf("chain changed after modifying returned block: %v", err)
+	}
+}
+func TestCalculateHashSeparatesBlockFields(t *testing.T) {
+	timestamp := time.Unix(1700000000, 0).UTC()
+
+	first := Block{
+		Index:        1,
+		Timestamp:    timestamp,
+		Data:         "alpha|beta",
+		ChainID:      "gamma",
+		PreviousHash: "previous",
+	}
+
+	second := Block{
+		Index:        1,
+		Timestamp:    timestamp,
+		Data:         "alpha",
+		ChainID:      "beta|gamma",
+		PreviousHash: "previous",
+	}
+
+	if calculateHash(first) == calculateHash(second) {
+		t.Fatal("different block fields must produce different hashes")
 	}
 }
