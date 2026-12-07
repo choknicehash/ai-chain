@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/choknicehash/ai-chain/internal/chain"
+	
 )
 
 func TestLoadOrCreateChainPreservesExistingBlocks(t *testing.T) {
