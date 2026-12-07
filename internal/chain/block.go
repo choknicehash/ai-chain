@@ -291,25 +291,29 @@ func (c *Chain) Validate() error {
 }
 
 func calculateHash(block Block) string {
-	payload := fmt.Sprintf(
-		"%d|%s|%s|%s|%s",
-		block.Index,
-		block.Timestamp.UTC().Format(time.RFC3339Nano),
-		block.Data,
-		block.ChainID,
-		block.PreviousHash,
-	)
-
-	if len(block.GenesisAllocations) > 0 {
-		allocationsJSON, _ := json.Marshal(block.GenesisAllocations)
-		payload += "|genesis_allocations:" + string(allocationsJSON)
+	payload := struct {
+		Index              int               `json:"index"`
+		Timestamp          time.Time         `json:"timestamp"`
+		Data               string            `json:"data"`
+		ChainID            string            `json:"chain_id"`
+		GenesisAllocations map[string]uint64 `json:"genesis_allocations,omitempty"`
+		Transactions       []Transaction     `json:"transactions,omitempty"`
+		PreviousHash       string            `json:"previous_hash"`
+	}{
+		Index:              block.Index,
+		Timestamp:          block.Timestamp.UTC(),
+		Data:               block.Data,
+		ChainID:            block.ChainID,
+		GenesisAllocations: block.GenesisAllocations,
+		Transactions:       block.Transactions,
+		PreviousHash:       block.PreviousHash,
 	}
 
-	if len(block.Transactions) > 0 {
-		transactionsJSON, _ := json.Marshal(block.Transactions)
-		payload += "|transactions:" + string(transactionsJSON)
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		panic(fmt.Sprintf("cannot encode block hash payload: %v", err))
 	}
 
-	sum := sha256.Sum256([]byte(payload))
+	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }
