@@ -270,7 +270,12 @@ func (c *Chain) Validate() error {
 				i,
 			)
 		}
-if block.Timestamp.Before(previous.Timestamp) {
+		if block.Timestamp.Before(previous.Timestamp) {
+			return fmt.Errorf(
+				"block %d has a timestamp before the previous block",
+				i,
+			)
+		}
     return fmt.Errorf(
         "block %d has a timestamp before the previous block",
         i,
