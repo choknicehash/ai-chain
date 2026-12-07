@@ -252,14 +252,17 @@ func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
 		return nil, fmt.Errorf("invalid wallet ciphertext size")
 	}
 
-	encryptionKey, err := scrypt.Key(
-		[]byte(password),
-		wallet.Salt,
-		walletN,
-		walletR,
-		walletP,
-		walletKeySize,
-	)
+	passwordBytes := []byte(password)
+defer clear(passwordBytes)
+
+encryptionKey, err := scrypt.Key(
+	passwordBytes,
+	wallet.Salt,
+	walletN,
+	walletR,
+	walletP,
+	walletKeySize,
+)
 	if err != nil {
 		return nil, fmt.Errorf("derive wallet key: %w", err)
 	}
