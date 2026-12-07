@@ -250,3 +250,50 @@ func TestAddBlockRejectsInvalidChain(t *testing.T) {
 		t.Fatal("expected invalid chain to be rejected")
 	}
 }
+func TestAddTransactionBlockCopiesTransactionBytes(t *testing.T) {
+	key, sender := newTestWallet(t)
+	_, receiver := newTestWallet(t)
+
+	c, err := NewWithAllocations(map[string]uint64{sender: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := signedTestTx(t, key, receiver, 10)
+
+	_, err = c.AddTransactionBlock([]Transaction{tx})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx.Signature[0] ^= 0xff
+	tx.PublicKey[0] ^= 0xff
+
+	if err := c.Validate(); err != nil {
+		t.Fatalf("chain changed after modifying original transaction: %v", err)
+	}
+}
+
+func TestAddTransactionBlockReturnsIndependentTransactionBytes(t *testing.T) {
+	key, sender := newTestWallet(t)
+	_, receiver := newTestWallet(t)
+
+	c, err := NewWithAllocations(map[string]uint64{sender: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := signedTestTx(t, key, receiver, 10)
+
+	block, err := c.AddTransactionBlock([]Transaction{tx})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	block.Transactions[0].Signature[0] ^= 0xff
+	block.Transactions[0].PublicKey[0] ^= 0xff
+
+	if err := c.Validate(); err != nil {
+		t.Fatalf("chain changed after modifying returned block: %v", err)
+	}
+}
