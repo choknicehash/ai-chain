@@ -285,3 +285,20 @@ func TestEncryptedWalletRejectsDirectory(t *testing.T) {
 		t.Fatal("wallet loader accepted a directory")
 	}
 }
+
+func TestEncryptedWalletRejectsMalformedJSON(t *testing.T) {
+	_, filename := createTestWallet(t)
+
+	data := `{"version":1,"kdf":"scrypt"`
+
+	if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet with malformed JSON was accepted")
+	}
+}
