@@ -303,7 +303,15 @@ func TestEncryptedWalletRejectsMalformedJSON(t *testing.T) {
 	}
 }
 func TestEncryptedWalletRejectsModifiedAddress(t *testing.T) {
-	_, filename := createTestWallet(t)
+	keyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(
+		filename,
+		keyPair,
+		testWalletPassword,
+	); err != nil {
+		t.Fatal(err)
+	}
 
 	data, err := os.ReadFile(filename)
 	if err != nil {
