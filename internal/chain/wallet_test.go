@@ -233,3 +233,44 @@ func TestEncryptedWalletRejectsEmptyFilename(t *testing.T) {
 		t.Fatal("wallet loader accepted empty filename")
 	}
 }
+func TestEncryptedWalletRejectsDuplicateJSONKeys(t *testing.T) {
+	_, filename := createTestWallet(t)
+
+	data := `{"version":1,"version":1}`
+
+	if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet with duplicate JSON keys was accepted")
+	}
+}
+
+func TestEncryptedWalletRejectsSymbolicLink(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(
+		filename,
+		keyPair,
+		testWalletPassword,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	linkName := filepath.Join(t.TempDir(), "wallet-link.json")
+
+	if err := os.Symlink(filename, linkName); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		linkName,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet loader accepted a symbolic link")
+	}
+}
