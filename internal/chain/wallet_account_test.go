@@ -57,11 +57,13 @@ func TestSignTransactionWithWallet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tx := &Transaction{
-		To:     "aic_receiver",
-		Amount: 100,
-		Nonce:  0,
-	}
+	_, recipientAddress := newTestWallet(t)
+
+tx := &Transaction{
+    To:     recipientAddress,
+    Amount: 100,
+    Nonce:  0,
+}
 
 	if err := SignTransactionWithWallet(
 		filename,
