@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"encoding/json"
 )
 
 const testWalletPassword = "StrongWalletPassword2026!"
