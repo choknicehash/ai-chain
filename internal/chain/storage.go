@@ -138,7 +138,7 @@ func LoadFromFile(filename string) (*Chain, error) {
 	return &blockchain, nil
 }
 
-func rejectDuplicateJSONKeys(data []byte) error {
+func rejectDuplicateChainJSONKeys(data []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 
 	if err := consumeJSONValue(decoder); err != nil {
