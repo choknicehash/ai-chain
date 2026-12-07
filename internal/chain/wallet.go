@@ -102,14 +102,17 @@ func saveEncryptedWallet(
 		return fmt.Errorf("generate wallet nonce: %w", err)
 	}
 
-	encryptionKey, err := scrypt.Key(
-		[]byte(password),
-		salt,
-		walletN,
-		walletR,
-		walletP,
-		walletKeySize,
-	)
+	passwordBytes := []byte(password)
+defer clear(passwordBytes)
+
+encryptionKey, err := scrypt.Key(
+	passwordBytes,
+	salt,
+	walletN,
+	walletR,
+	walletP,
+	walletKeySize,
+)
 	if err != nil {
 		return fmt.Errorf("derive wallet key: %w", err)
 	}
