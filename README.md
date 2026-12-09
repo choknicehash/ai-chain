@@ -18,7 +18,7 @@ AI Chain is an independent Layer 1 blockchain prototype written in Go.
 
 ## Requirements
 
-- Go 1.23 or later
+- Go 1.26.11
 - Git
 
 ## Getting Started
