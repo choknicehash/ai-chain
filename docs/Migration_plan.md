@@ -2,13 +2,9 @@
 
 ## 1. Purpose
 
-This document defines the migration
-strategy from the existing Go prototype
-to the Cosmos SDK and CometBFT
-blockchain architecture.
+This document defines the migration strategy from the existing Go prototype to the Cosmos SDK and CometBFT blockchain architecture.
 
-The migration must be incremental,
-testable, and reversible.
+The migration must be incremental, testable, and reversible.
 
 ## 2. Current Prototype
 
@@ -23,7 +19,7 @@ The existing prototype contains:
 - JSON-based blockchain storage.
 - Automated Go tests.
 
-Current Go version: 1.23.0
+Current Go version: `1.26.11`
 
 Current status: Development Prototype
 
@@ -37,8 +33,7 @@ The target architecture will use:
 - AIC as the native token.
 - EVM compatibility as a planned feature.
 
-The initial network target is a
-four-validator local development Testnet.
+The initial network target is a four-validator local development Testnet.
 
 ## 4. Migration Principles
 
@@ -66,8 +61,7 @@ four-validator local development Testnet.
 
 ## 6. New Components
 
-The new implementation is expected
-to introduce:
+The new implementation is expected to introduce:
 
 - Cosmos SDK application.
 - CometBFT integration.
@@ -76,24 +70,23 @@ to introduce:
 - Governance module.
 - Genesis configuration.
 - Validator configuration.
-- Local multi-validator testnet.
+- Local multi-validator Testnet.
 
-EVM compatibility and AI-specific modules
-will be developed in later stages.
+EVM compatibility and AI-specific modules will be developed in later stages.
 
 ## 7. Dependency Compatibility
 
-The exact versions of the following
-components must be researched and
-confirmed before implementation:
+The dependency targets and compatibility notes are maintained in:
 
-- Go
-- Cosmos SDK
-- CometBFT
-- EVM compatibility framework
+`docs/dependencies.md`
 
-Do not add dependencies until
-their compatibility is verified.
+Rules:
+
+- Verify Go compatibility before adding dependencies.
+- Verify Cosmos SDK and CometBFT compatibility.
+- Do not add Cosmos EVM during Core migration.
+- Do not assume candidate versions are production-ready.
+- Run all CI checks after dependency changes.
 
 ## 8. Migration Stages
 
@@ -134,8 +127,7 @@ their compatibility is verified.
 
 ## 9. Completion Criteria
 
-Migration is considered successful
-when the new blockchain can:
+Migration is considered successful when the new blockchain can:
 
 - Start successfully.
 - Produce blocks through CometBFT.
@@ -146,11 +138,22 @@ when the new blockchain can:
 
 ## 10. Current Status
 
-Status: Planning
+Status: Preparation
 
-No Cosmos SDK or CometBFT migration
-has been completed yet.
+- [x] Existing Go prototype reviewed.
+- [x] Architecture documented.
+- [x] Genesis requirements documented.
+- [x] Migration plan documented.
+- [x] Dependency compatibility record created.
+- [x] Go toolchain updated to 1.26.11.
+- [x] GitHub Actions updated to Go 1.26.11.
+- [x] GitHub Actions passed after Go update.
+- [ ] Cosmos SDK integration.
+- [ ] CometBFT integration.
+- [ ] Local four-validator Testnet.
+- [ ] EVM integration.
+- [ ] AI modules.
 
-The existing Go prototype must remain
-available until the new implementation
-has been tested and verified.
+The existing Go prototype must remain available until the new implementation has been tested and verified.
+
+No Cosmos SDK, CometBFT, or Cosmos EVM dependency has been integrated yet.
