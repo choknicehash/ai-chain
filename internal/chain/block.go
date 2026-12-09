@@ -322,3 +322,11 @@ func calculateHash(block Block) string {
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }
+
+func nextBlockTimestamp(previous time.Time) time.Time {
+	timestamp := time.Now().UTC()
+	if timestamp.Before(previous) {
+		return previous
+	}
+	return timestamp
+}
