@@ -1,6 +1,8 @@
 
 module github.com/choknicehash/ai-chain
 
-go 1.23.0
+go 1.26.0
+
+toolchain go1.26.11
 
 require golang.org/x/crypto v0.31.0
