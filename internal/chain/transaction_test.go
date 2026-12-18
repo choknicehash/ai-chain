@@ -256,3 +256,23 @@ func TestTransactionRejectsModifiedSignature(t *testing.T) {
 		t.Fatal("modified signature should be rejected")
 	}
 }
+
+func TestTransactionRejectsSpoofedSender(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	anotherKeyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	anotherAddress, err := AddressFromPublicKey(anotherKeyPair.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx.From = anotherAddress
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("spoofed sender should be rejected")
+	}
+}
