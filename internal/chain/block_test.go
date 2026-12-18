@@ -342,3 +342,44 @@ func TestAddBlockTimestampDoesNotGoBackwards(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAddTransactionBlockTimestampDoesNotGoBackwards(t *testing.T) {
+	senderKey, sender := newTestWallet(t)
+	_, receiver := newTestWallet(t)
+
+	c, err := NewWithAllocations(map[string]uint64{sender: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstTx := signedTestTx(t, senderKey, receiver, 10)
+	if _, err := c.AddTransactionBlock([]Transaction{firstTx}); err != nil {
+		t.Fatal(err)
+	}
+
+	last := &c.Blocks[len(c.Blocks)-1]
+	last.Timestamp = time.Now().Add(time.Hour).UTC()
+	last.Hash = calculateHash(*last)
+	previousTimestamp := last.Timestamp
+
+	secondTx := Transaction{
+		To:     receiver,
+		Amount: 10,
+		Nonce:  1,
+	}
+	if err := secondTx.Sign(senderKey); err != nil {
+		t.Fatal(err)
+	}
+
+	block, err := c.AddTransactionBlock([]Transaction{secondTx})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if block.Timestamp.Before(previousTimestamp) {
+		t.Fatal("transaction block timestamp went backwards")
+	}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
