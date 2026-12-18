@@ -135,7 +135,7 @@ func (c *Chain) AddBlock(data string) (Block, error) {
 
 	block := Block{
 		Index:        index,
-		Timestamp:    time.Now().UTC(),
+		Timestamp: nextBlockTimestamp(previous.Timestamp),
 		Data:         data,
 		ChainID:      c.ChainID,
 		PreviousHash: previous.Hash,
