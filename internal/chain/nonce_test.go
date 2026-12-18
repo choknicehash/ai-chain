@@ -155,3 +155,46 @@ func TestNonceSupportsSequentialTransactions(t *testing.T) {
 	}
 }
 
+func TestCrossChainReplayIsRejected(t *testing.T) {
+	key, sender := newTestWallet(t)
+	_, receiver := newTestWallet(t)
+
+	chainA, err := NewWithChainID(
+		"ai-chain-test-a",
+		map[string]uint64{sender: 100},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	chainB, err := NewWithChainID(
+		"ai-chain-test-b",
+		map[string]uint64{sender: 100},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := Transaction{
+		To:     receiver,
+		Amount: 10,
+		Nonce:  0,
+	}
+
+	if err := tx.SignForChain(key, chainA.ChainID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := chainA.AddTransactionBlock([]Transaction{tx}); err != nil {
+		t.Fatalf("transaction should work on chain A: %v", err)
+	}
+
+	if _, err := chainB.AddTransactionBlock([]Transaction{tx}); err == nil {
+		t.Fatal("cross-chain replay should be rejected")
+	}
+
+	if len(chainB.Blocks) != 1 {
+		t.Fatal("chain B changed after replay was rejected")
+	}
+}
+
