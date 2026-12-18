@@ -241,3 +241,18 @@ func TestTransactionSignDoesNotMutateOnFailure(t *testing.T) {
 		t.Fatal("transaction was modified after signing failed")
 	}
 }
+
+func TestTransactionRejectsModifiedSignature(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	originalSignature := append([]byte(nil), tx.Signature...)
+
+	tx.Signature = make([]byte, len(originalSignature))
+	copy(tx.Signature, originalSignature)
+
+	tx.Signature[0] ^= 0xff
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("modified signature should be rejected")
+	}
+}
