@@ -187,7 +187,7 @@ func (c *Chain) AddTransactionBlock(
 
 	block := Block{
 		Index:        index,
-		Timestamp:    time.Now().UTC(),
+		Timestamp: nextBlockTimestamp(previous.Timestamp),
 		Data:         "Transaction block",
 		ChainID:      c.ChainID,
 		Transactions: cloneTransactions(transactions),
