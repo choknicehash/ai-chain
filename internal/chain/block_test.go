@@ -325,3 +325,20 @@ func TestCalculateHashSeparatesBlockFields(t *testing.T) {
 		t.Fatal("different block fields must produce different hashes")
 	}
 }
+func TestAddBlockTimestampDoesNotGoBackwards(t *testing.T) {
+	c := New()
+	mustAddBlock(t, c, "first")
+
+	last := &c.Blocks[len(c.Blocks)-1]
+	last.Timestamp = time.Now().Add(time.Hour).UTC()
+	last.Hash = calculateHash(*last)
+
+	block := mustAddBlock(t, c, "second")
+
+	if block.Timestamp.Before(last.Timestamp) {
+		t.Fatal("new block timestamp went backwards")
+	}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
