@@ -501,3 +501,23 @@ func TestGeneratedKeyPairsVerifyIndependently(t *testing.T) {
 		t.Fatal("second wallet signature should not verify with first public key")
 	}
 }
+func TestVerifySignatureRejectsModifiedPublicKey(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain public key integrity")
+
+	signature, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	modifiedPublicKey := append(ed25519.PublicKey(nil), keyPair.PublicKey...)
+	modifiedPublicKey[0] ^= 0xff
+
+	if VerifySignature(modifiedPublicKey, message, signature) {
+		t.Fatal("modified public key should be rejected")
+	}
+}
