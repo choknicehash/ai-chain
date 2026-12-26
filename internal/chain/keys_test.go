@@ -348,3 +348,25 @@ func TestSignProducesDifferentSignaturesForDifferentMessages(t *testing.T) {
 		t.Fatal("different messages should produce different signatures")
 	}
 }
+func TestSignIsDeterministic(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain deterministic signature")
+
+	first, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !bytes.Equal(first, second) {
+		t.Fatal("same key and message should produce the same signature")
+	}
+}
