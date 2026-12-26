@@ -606,3 +606,25 @@ func TestVerifySignatureDoesNotModifyInputs(t *testing.T) {
 		t.Fatal("public key was modified")
 	}
 }
+func TestVerifySignatureRejectsCrossWalletReplay(t *testing.T) {
+	alice, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bob, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain wallet authorization")
+
+	signature, err := alice.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if VerifySignature(bob.PublicKey, message, signature) {
+		t.Fatal("Alice signature must not authenticate Bob")
+	}
+}
