@@ -573,3 +573,36 @@ func TestVerifySignatureRejectsDifferentMessageContent(t *testing.T) {
 		t.Fatal("signature should reject different transaction content")
 	}
 }
+func TestVerifySignatureDoesNotModifyInputs(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain immutable verification")
+	originalMessage := append([]byte(nil), message...)
+
+	signature, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	originalSignature := append([]byte(nil), signature...)
+	originalPublicKey := append(ed25519.PublicKey(nil), keyPair.PublicKey...)
+
+	if !VerifySignature(keyPair.PublicKey, message, signature) {
+		t.Fatal("valid signature was rejected")
+	}
+
+	if !bytes.Equal(message, originalMessage) {
+		t.Fatal("message was modified")
+	}
+
+	if !bytes.Equal(signature, originalSignature) {
+		t.Fatal("signature was modified")
+	}
+
+	if !bytes.Equal(keyPair.PublicKey, originalPublicKey) {
+		t.Fatal("public key was modified")
+	}
+}
