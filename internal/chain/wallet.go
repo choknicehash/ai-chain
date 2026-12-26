@@ -280,8 +280,6 @@ func saveEncryptedWallet(
 	if err := os.Rename(tempName, filename); err != nil {
 		return fmt.Errorf("save wallet: %w", err)
 	}
-
-	return nil
 	return syncWalletDirectory(dir)
 }
 
