@@ -276,3 +276,12 @@ func TestTransactionRejectsSpoofedSender(t *testing.T) {
 		t.Fatal("spoofed sender should be rejected")
 	}
 }
+func TestTransactionRejectsMalformedSender(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	tx.From = "not-an-address"
+
+	if err := tx.VerifyAuthorization(); err == nil {
+		t.Fatal("transaction with malformed sender was accepted")
+	}
+}
