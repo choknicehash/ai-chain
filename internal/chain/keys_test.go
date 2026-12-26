@@ -555,3 +555,21 @@ func TestVerifySignatureRejectsRandomPublicKey(t *testing.T) {
 		t.Fatal("random public key should be rejected")
 	}
 }
+func TestVerifySignatureRejectsDifferentMessageContent(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	original := []byte("AI Chain transaction amount 100")
+	changed := []byte("AI Chain transaction amount 900")
+
+	signature, err := keyPair.Sign(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if VerifySignature(keyPair.PublicKey, changed, signature) {
+		t.Fatal("signature should reject different transaction content")
+	}
+}
