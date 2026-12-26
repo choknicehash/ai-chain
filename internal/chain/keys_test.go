@@ -318,3 +318,13 @@ func TestSignRejectsShortPrivateKey(t *testing.T) {
 		t.Fatal("short private key should be rejected")
 	}
 }
+func TestSignRejectsLongPrivateKey(t *testing.T) {
+	keyPair := &KeyPair{
+		PrivateKey: make([]byte, ed25519.PrivateKeySize+1),
+	}
+
+	_, err := keyPair.Sign([]byte("AI Chain security test"))
+	if err == nil {
+		t.Fatal("long private key should be rejected")
+	}
+}
