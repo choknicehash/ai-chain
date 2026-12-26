@@ -769,7 +769,29 @@ func TestSaveEncryptedWalletWithoutReplacement(t *testing.T) {
 		t.Fatal("original wallet was unexpectedly replaced")
 	}
 }
+func TestSaveEncryptedWalletCleansUpTemporaryFileOnFailure(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
 
+	if err := os.Mkdir(filename, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	err := SaveEncryptedWallet(filename, keyPair, testWalletPassword)
+	if err == nil {
+		t.Fatal("saving over a directory should fail")
+	}
+
+	entries, err := os.ReadDir(filepath.Dir(filename))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".aichain-wallet-") {
+			t.Fatalf("temporary wallet file was not cleaned up: %s", entry.Name())
+		}
+	}
+}
 func TestSaveEncryptedWalletReplacesExistingWallet(t *testing.T) {
 	firstKeyPair, filename := createTestWallet(t)
 
