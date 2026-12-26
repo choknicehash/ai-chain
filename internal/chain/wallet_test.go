@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"encoding/json"
+	"bytes"
 )
 
 const testWalletPassword = "StrongWalletPassword2026!"
