@@ -441,3 +441,8 @@ func TestVerifySignatureRejectsNilSignature(t *testing.T) {
 		t.Fatal("nil signature should be rejected")
 	}
 }
+func TestVerifySignatureRejectsNilPublicKey(t *testing.T) {
+	if VerifySignature(nil, []byte("AI Chain security test"), make([]byte, ed25519.SignatureSize)) {
+		t.Fatal("nil public key should be rejected")
+	}
+}
