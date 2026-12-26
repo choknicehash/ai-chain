@@ -381,3 +381,26 @@ func TestTransactionRejectsNilTransactionWhenSigning(t *testing.T) {
 		t.Fatal("nil transaction should be rejected")
 	}
 }
+func TestTransactionRejectsInvalidPublicKeyWhenSigning(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, recipient := newTestWallet(t)
+
+	keyPair.PublicKey = []byte("invalid-public-key")
+
+	tx := Transaction{
+		To:     recipient,
+		Amount: 100,
+	}
+
+	if err := tx.Sign(keyPair); err == nil {
+		t.Fatal("invalid public key should be rejected")
+	}
+
+	if tx.From != "" || len(tx.Signature) != 0 {
+		t.Fatal("transaction changed after invalid public key was rejected")
+	}
+}
