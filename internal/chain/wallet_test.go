@@ -792,6 +792,45 @@ func TestSaveEncryptedWalletPreservesExistingFileOnValidationFailure(t *testing.
 		t.Fatal("existing wallet file changed after failed save")
 	}
 }
+func TestSaveEncryptedWalletPreservesExistingFileOnInvalidKeyPair(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(filename, keyPair, testWalletPassword); err != nil {
+		t.Fatal(err)
+	}
+
+	before, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	invalidKeyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	invalidKeyPair.PublicKey = append(
+		[]byte(nil),
+		keyPair.PublicKey...,
+	)
+
+	if err := SaveEncryptedWallet(
+		filename,
+		invalidKeyPair,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("saving an invalid key pair should fail")
+	}
+
+	after, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !bytes.Equal(before, after) {
+		t.Fatal("existing wallet changed after invalid key pair")
+	}
+}
 func TestSaveEncryptedWalletWithoutReplacement(t *testing.T) {
 	keyPair, filename := createTestWallet(t)
 
