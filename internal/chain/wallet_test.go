@@ -743,3 +743,28 @@ func TestSaveEncryptedWalletWithoutReplacement(t *testing.T) {
 		t.Fatal("original wallet was unexpectedly replaced")
 	}
 }
+func TestSaveEncryptedWalletReplacesExistingWallet(t *testing.T) {
+	firstKeyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(filename, firstKeyPair, testWalletPassword); err != nil {
+		t.Fatal(err)
+	}
+
+	secondKeyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := SaveEncryptedWallet(filename, secondKeyPair, testWalletPassword); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, err := LoadEncryptedWallet(filename, testWalletPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(loaded.PublicKey) != string(secondKeyPair.PublicKey) {
+		t.Fatal("wallet was not replaced with the new key pair")
+	}
+}
