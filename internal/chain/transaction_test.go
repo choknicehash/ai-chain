@@ -369,3 +369,15 @@ func TestTransactionRejectsNilKeyPair(t *testing.T) {
 		t.Fatal("transaction changed after nil key pair was rejected")
 	}
 }
+func TestTransactionRejectsNilTransactionWhenSigning(t *testing.T) {
+	var tx *Transaction
+
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tx.Sign(keyPair); err == nil {
+		t.Fatal("nil transaction should be rejected")
+	}
+}
