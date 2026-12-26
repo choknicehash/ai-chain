@@ -318,3 +318,14 @@ func TestTransactionRejectsWhitespaceChainID(t *testing.T) {
 		t.Fatal("transaction with whitespace chain ID should be rejected")
 	}
 }
+func TestTransactionRejectsWrongChainID(t *testing.T) {
+	tx, keyPair := createSignedTestTransaction(t)
+
+	if err := tx.SignForChain(keyPair, "ai-chain-test-v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tx.VerifyAuthorizationForChain("ai-chain-main-v1"); err == nil {
+		t.Fatal("transaction signed for another chain should be rejected")
+	}
+}
