@@ -4,6 +4,7 @@ package chain
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/hex"
 	"testing"
 )
@@ -237,5 +238,23 @@ func TestAddressFromPublicKeyProducesValidHex(t *testing.T) {
 
 	if len(decoded) != 32 {
 		t.Fatal("address hash must be 32 bytes")
+	}
+}
+func TestAddressFromPublicKeyMatchesSHA256(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	address, err := AddressFromPublicKey(keyPair.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expectedHash := sha256.Sum256(keyPair.PublicKey)
+	expectedAddress := "aic_" + hex.EncodeToString(expectedHash[:])
+
+	if address != expectedAddress {
+		t.Fatal("address does not match SHA-256 public key hash")
 	}
 }
