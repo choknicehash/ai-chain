@@ -427,3 +427,16 @@ func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
 		PrivateKey: privateKey,
 	}, nil
 }
+func syncWalletDirectory(dir string) error {
+	directory, err := os.Open(dir)
+	if err != nil {
+		return fmt.Errorf("open wallet directory: %w", err)
+	}
+	defer directory.Close()
+
+	if err := directory.Sync(); err != nil {
+		return fmt.Errorf("sync wallet directory: %w", err)
+	}
+
+	return nil
+}
