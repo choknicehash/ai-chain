@@ -169,3 +169,23 @@ func TestAddressFromPublicKeyRejectsNil(t *testing.T) {
 		t.Fatal("nil public key should be rejected")
 	}
 }
+func TestAddressFromPublicKeyIsDeterministic(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := AddressFromPublicKey(keyPair.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := AddressFromPublicKey(keyPair.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if first != second {
+		t.Fatal("same public key should produce the same address")
+	}
+}
