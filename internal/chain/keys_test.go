@@ -328,3 +328,23 @@ func TestSignRejectsLongPrivateKey(t *testing.T) {
 		t.Fatal("long private key should be rejected")
 	}
 }
+func TestSignProducesDifferentSignaturesForDifferentMessages(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := keyPair.Sign([]byte("message one"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := keyPair.Sign([]byte("message two"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if bytes.Equal(first, second) {
+		t.Fatal("different messages should produce different signatures")
+	}
+}
