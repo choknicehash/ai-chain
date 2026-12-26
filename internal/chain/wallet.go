@@ -268,14 +268,14 @@ func saveEncryptedWallet(
 	}
 
 	if noReplace {
-		if err := os.Link(tempName, filename); err != nil {
-			if os.IsExist(err) {
-				return fmt.Errorf("wallet file already exists")
-			}
-			return fmt.Errorf("install wallet without replacement: %w", err)
-		}
-		return nil
-	}
+    if err := os.Link(tempName, filename); err != nil {
+        if os.IsExist(err) {
+            return fmt.Errorf("wallet file already exists")
+        }
+        return fmt.Errorf("install wallet without replacement: %w", err)
+    }
+    return syncWalletDirectory(dir)
+}
 
 	if err := os.Rename(tempName, filename); err != nil {
 		return fmt.Errorf("save wallet: %w", err)
