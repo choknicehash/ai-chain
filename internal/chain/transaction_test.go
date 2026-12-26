@@ -1,7 +1,10 @@
 
 package chain
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestTransactionValidate(t *testing.T) {
 	tests := []struct {
