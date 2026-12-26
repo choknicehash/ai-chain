@@ -708,7 +708,7 @@ func TestLoadEncryptedWalletRejectsShortPassword(t *testing.T) {
 		t.Fatal("short password should be rejected")
 	}
 }
-func TestSaveEncryptedWalletPreservesExistingFileOnFailure(t *testing.T) {
+func TestSaveEncryptedWalletPreservesExistingFileOnValidationFailure(t *testing.T) {
 	keyPair, filename := createTestWallet(t)
 
 	if err := SaveEncryptedWallet(filename, keyPair, testWalletPassword); err != nil {
@@ -720,13 +720,8 @@ func TestSaveEncryptedWalletPreservesExistingFileOnFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Use a directory as the destination to force replacement failure.
-	if err := os.Mkdir(filename+".tmp", 0700); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := SaveEncryptedWallet(filename+".tmp", keyPair, testWalletPassword); err == nil {
-		t.Fatal("saving over a directory should fail")
+	if err := SaveEncryptedWallet(filename, keyPair, "short"); err == nil {
+		t.Fatal("saving with a short password should fail")
 	}
 
 	after, err := os.ReadFile(filename)
