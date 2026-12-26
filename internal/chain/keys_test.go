@@ -277,3 +277,18 @@ func TestGenerateKeyPairProducesUniqueKeys(t *testing.T) {
 		t.Fatal("generated private keys should be different")
 	}
 }
+func TestGenerateKeyPairPublicKeyMatchesPrivateKey(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	derivedPublicKey, ok := keyPair.PrivateKey.Public().(ed25519.PublicKey)
+	if !ok {
+		t.Fatal("could not derive public key from private key")
+	}
+
+	if !bytes.Equal(keyPair.PublicKey, derivedPublicKey) {
+		t.Fatal("public key does not match private key")
+	}
+}
