@@ -521,3 +521,18 @@ func TestVerifySignatureRejectsModifiedPublicKey(t *testing.T) {
 		t.Fatal("modified public key should be rejected")
 	}
 }
+func TestVerifySignatureRejectsChangedEmptyMessage(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	signature, err := keyPair.Sign(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if VerifySignature(keyPair.PublicKey, []byte("changed"), signature) {
+		t.Fatal("signature for empty message should reject changed message")
+	}
+}
