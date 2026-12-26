@@ -302,6 +302,9 @@ func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
 	if !infoBefore.Mode().IsRegular() {
 		return nil, fmt.Errorf("wallet path must be a regular file")
 	}
+	if infoBefore.Mode().Perm()&0077 != 0 {
+	return nil, fmt.Errorf("wallet file permissions are too permissive")
+}
 	if infoBefore.Size() > walletMaxFileSize {
 		return nil, fmt.Errorf("wallet file exceeds maximum size")
 	}
