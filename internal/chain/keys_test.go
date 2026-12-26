@@ -465,3 +465,39 @@ func TestSignAndVerifyRepeatedly(t *testing.T) {
 		}
 	}
 }
+func TestGeneratedKeyPairsVerifyIndependently(t *testing.T) {
+	first, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstMessage := []byte("first wallet message")
+	secondMessage := []byte("second wallet message")
+
+	firstSignature, err := first.Sign(firstMessage)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	secondSignature, err := second.Sign(secondMessage)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !VerifySignature(first.PublicKey, firstMessage, firstSignature) {
+		t.Fatal("first key pair verification failed")
+	}
+
+	if !VerifySignature(second.PublicKey, secondMessage, secondSignature) {
+		t.Fatal("second key pair verification failed")
+	}
+
+	if VerifySignature(first.PublicKey, secondMessage, secondSignature) {
+		t.Fatal("second wallet signature should not verify with first public key")
+	}
+}
