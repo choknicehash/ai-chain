@@ -311,3 +311,10 @@ func TestTransactionRejectsEmptyChainID(t *testing.T) {
 		t.Fatal("transaction with empty chain ID should be rejected")
 	}
 }
+func TestTransactionRejectsWhitespaceChainID(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	if err := tx.VerifyAuthorizationForChain("   "); err == nil {
+		t.Fatal("transaction with whitespace chain ID should be rejected")
+	}
+}
