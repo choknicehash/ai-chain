@@ -238,3 +238,33 @@ func TestApplyTransactionRejectsNonceOverflow(t *testing.T) {
         t.Fatal("nonce changed after overflow was rejected")
     }
 }
+func TestApplyTransactionRejectsDuplicateNonce(t *testing.T) {
+    aliceKey, alice := newTestWallet(t)
+    _, bob := newTestWallet(t)
+
+    first := signedTestTx(t, aliceKey, bob, 10)
+    second := signedTestTx(t, aliceKey, bob, 10)
+
+    balances := map[string]uint64{
+        alice: 100,
+        bob:   0,
+    }
+    nonces := map[string]uint64{}
+
+    if err := applyTransaction(first, balances, nonces, DefaultChainID); err != nil {
+        t.Fatal(err)
+    }
+
+    err := applyTransaction(second, balances, nonces, DefaultChainID)
+    if err == nil {
+        t.Fatal("duplicate nonce transaction should be rejected")
+    }
+
+    if balances[alice] != 90 || balances[bob] != 10 {
+        t.Fatal("balances changed after duplicate transaction was rejected")
+    }
+
+    if nonces[alice] != 1 {
+        t.Fatalf("nonce = %d, want 1", nonces[alice])
+    }
+}
