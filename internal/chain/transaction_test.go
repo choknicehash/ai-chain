@@ -329,3 +329,27 @@ func TestTransactionRejectsWrongChainID(t *testing.T) {
 		t.Fatal("transaction signed for another chain should be rejected")
 	}
 }
+func TestTransactionRejectsSelfTransferWhenSigning(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sender, err := AddressFromPublicKey(keyPair.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tx := Transaction{
+		To:     sender,
+		Amount: 100,
+	}
+
+	if err := tx.Sign(keyPair); err == nil {
+		t.Fatal("self-transfer should be rejected")
+	}
+
+	if tx.From != "" || len(tx.Signature) != 0 {
+		t.Fatal("transaction changed after self-transfer was rejected")
+	}
+}
