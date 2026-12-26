@@ -140,3 +140,20 @@ func TestVerifySignatureRejectsWrongPublicKeyLength(t *testing.T) {
 		t.Fatal("public key with incorrect length should be rejected")
 	}
 }
+func TestSignAndVerifyEmptyMessage(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var message []byte
+
+	signature, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !VerifySignature(keyPair.PublicKey, message, signature) {
+		t.Fatal("valid signature for empty message was rejected")
+	}
+}
