@@ -275,7 +275,45 @@ func TestEncryptedWalletRejectsSymbolicLink(t *testing.T) {
 		t.Fatal("wallet loader accepted a symbolic link")
 	}
 }
+func TestSaveEncryptedWalletDoesNotFollowSymbolicLink(t *testing.T) {
+	keyPair, target := createTestWallet(t)
 
+	originalData := []byte("original target data")
+	if err := os.WriteFile(target, originalData, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	linkName := filepath.Join(t.TempDir(), "wallet-link.json")
+	if err := os.Symlink(target, linkName); err != nil {
+		t.Skipf("symbolic links are not supported: %v", err)
+	}
+
+	if err := SaveEncryptedWallet(linkName, keyPair, testWalletPassword); err != nil {
+		t.Fatal(err)
+	}
+
+	after, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !bytes.Equal(after, originalData) {
+		t.Fatal("original symbolic link target was modified")
+	}
+
+	info, err := os.Lstat(linkName)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !info.Mode().IsRegular() {
+		t.Fatal("wallet path should be a regular file after saving")
+	}
+
+	if _, err := LoadEncryptedWallet(linkName, testWalletPassword); err != nil {
+		t.Fatalf("saved wallet could not be loaded: %v", err)
+	}
+}
 func TestEncryptedWalletRejectsDirectory(t *testing.T) {
 	dir := t.TempDir()
 
