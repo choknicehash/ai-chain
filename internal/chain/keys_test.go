@@ -446,3 +446,22 @@ func TestVerifySignatureRejectsNilPublicKey(t *testing.T) {
 		t.Fatal("nil public key should be rejected")
 	}
 }
+func TestSignAndVerifyRepeatedly(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain repeated verification")
+
+	for i := 0; i < 10; i++ {
+		signature, err := keyPair.Sign(message)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !VerifySignature(keyPair.PublicKey, message, signature) {
+			t.Fatalf("signature verification failed at iteration %d", i)
+		}
+	}
+}
