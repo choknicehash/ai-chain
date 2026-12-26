@@ -285,3 +285,10 @@ func TestTransactionRejectsMalformedSender(t *testing.T) {
 		t.Fatal("transaction with malformed sender was accepted")
 	}
 }
+func TestTransactionRejectsInvalidChainID(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	if err := tx.VerifyAuthorizationForChain(" invalid-chain "); err == nil {
+		t.Fatal("transaction with invalid chain ID should be rejected")
+	}
+}
