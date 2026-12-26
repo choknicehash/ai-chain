@@ -656,3 +656,20 @@ func TestEncryptedWalletRejectsShortCiphertext(t *testing.T) {
         t.Fatal("wallet with short ciphertext was accepted")
     }
 }
+func TestLoadEncryptedWalletRejectsWrongPassword(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	filename := filepath.Join(t.TempDir(), "wallet.json")
+
+	if err := SaveEncryptedWallet(filename, keyPair, "correct-password-123"); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = LoadEncryptedWallet(filename, "wrong-password-123")
+	if err == nil {
+		t.Fatal("wallet should reject an incorrect password")
+	}
+}
