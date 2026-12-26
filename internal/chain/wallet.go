@@ -439,8 +439,3 @@ func syncWalletDirectory(dir string) error {
 
 	return nil
 }
-if err := os.Rename(tempName, filename); err != nil {
-    return fmt.Errorf("save wallet: %w", err)
-}
-
-return syncWalletDirectory(dir)
