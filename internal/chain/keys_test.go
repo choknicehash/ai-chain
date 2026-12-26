@@ -189,3 +189,28 @@ func TestAddressFromPublicKeyIsDeterministic(t *testing.T) {
 		t.Fatal("same public key should produce the same address")
 	}
 }
+func TestDifferentPublicKeysProduceDifferentAddresses(t *testing.T) {
+	firstKey, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	secondKey, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstAddress, err := AddressFromPublicKey(firstKey.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	secondAddress, err := AddressFromPublicKey(secondKey.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if firstAddress == secondAddress {
+		t.Fatal("different public keys should produce different addresses")
+	}
+}
