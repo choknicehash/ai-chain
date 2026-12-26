@@ -268,3 +268,37 @@ func TestApplyTransactionRejectsDuplicateNonce(t *testing.T) {
         t.Fatalf("nonce = %d, want 1", nonces[alice])
     }
 }
+func TestAddTransactionBlockRejectsZeroAmountWithoutChangingState(t *testing.T) {
+    aliceKey, alice := newTestWallet(t)
+    _, bob := newTestWallet(t)
+
+    c, err := NewWithAllocations(map[string]uint64{alice: 100})
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    tx := signedTestTx(t, aliceKey, bob, 10)
+    tx.Amount = 0
+
+    if _, err := c.AddTransactionBlock([]Transaction{tx}); err == nil {
+        t.Fatal("zero amount transaction should be rejected")
+    }
+
+    if len(c.Blocks) != 1 {
+        t.Fatal("chain changed after zero amount transaction was rejected")
+    }
+
+    aliceBalance, err := c.Balance(alice)
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    bobBalance, err := c.Balance(bob)
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    if aliceBalance != 100 || bobBalance != 0 {
+        t.Fatal("balances changed after zero amount transaction was rejected")
+    }
+}
