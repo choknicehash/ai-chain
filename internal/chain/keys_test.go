@@ -121,3 +121,22 @@ func TestVerifySignatureRejectsWrongSignatureLength(t *testing.T) {
 		t.Fatal("signature with incorrect length should be rejected")
 	}
 }
+func TestVerifySignatureRejectsWrongPublicKeyLength(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain security test")
+
+	signature, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	invalidPublicKey := ed25519.PublicKey([]byte("invalid"))
+
+	if VerifySignature(invalidPublicKey, message, signature) {
+		t.Fatal("public key with incorrect length should be rejected")
+	}
+}
