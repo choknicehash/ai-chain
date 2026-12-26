@@ -628,3 +628,22 @@ func TestVerifySignatureRejectsCrossWalletReplay(t *testing.T) {
 		t.Fatal("Alice signature must not authenticate Bob")
 	}
 }
+func TestVerifySignatureRejectsSingleByteMessageChange(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AIC-100")
+	signature, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	modified := append([]byte(nil), message...)
+	modified[0] ^= 1
+
+	if VerifySignature(keyPair.PublicKey, modified, signature) {
+		t.Fatal("signature should reject a one-byte message change")
+	}
+}
