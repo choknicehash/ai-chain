@@ -410,3 +410,22 @@ func TestVerifySignatureRejectsDifferentPublicKey(t *testing.T) {
 		t.Fatal("signature should not verify with another public key")
 	}
 }
+func TestVerifySignatureRejectsTamperedSignature(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain signature integrity")
+
+	signature, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	signature[0] ^= 0xff
+
+	if VerifySignature(keyPair.PublicKey, message, signature) {
+		t.Fatal("tampered signature should be rejected")
+	}
+}
