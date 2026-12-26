@@ -282,6 +282,7 @@ func saveEncryptedWallet(
 	}
 
 	return nil
+	return syncWalletDirectory(dir)
 }
 
 // LoadEncryptedWallet reads and decrypts a wallet file.
@@ -440,3 +441,8 @@ func syncWalletDirectory(dir string) error {
 
 	return nil
 }
+if err := os.Rename(tempName, filename); err != nil {
+    return fmt.Errorf("save wallet: %w", err)
+}
+
+return syncWalletDirectory(dir)
