@@ -4,6 +4,7 @@ package chain
 import (
 	"bytes"
 	"crypto/ed25519"
+	"encoding/hex"
 	"testing"
 )
 
@@ -212,5 +213,29 @@ func TestDifferentPublicKeysProduceDifferentAddresses(t *testing.T) {
 
 	if firstAddress == secondAddress {
 		t.Fatal("different public keys should produce different addresses")
+	}
+}
+func TestAddressFromPublicKeyProducesValidHex(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	address, err := AddressFromPublicKey(keyPair.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(address) <= 4 || address[:4] != "aic_" {
+		t.Fatal("invalid address prefix")
+	}
+
+	decoded, err := hex.DecodeString(address[4:])
+	if err != nil {
+		t.Fatal("address must contain valid hexadecimal data")
+	}
+
+	if len(decoded) != 32 {
+		t.Fatal("address hash must be 32 bytes")
 	}
 }
