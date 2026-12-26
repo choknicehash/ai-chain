@@ -304,3 +304,10 @@ func TestTransactionRejectsTooLongChainID(t *testing.T) {
 		t.Fatal("transaction with too long chain ID should be rejected")
 	}
 }
+func TestTransactionRejectsEmptyChainID(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	if err := tx.VerifyAuthorizationForChain(""); err == nil {
+		t.Fatal("transaction with empty chain ID should be rejected")
+	}
+}
