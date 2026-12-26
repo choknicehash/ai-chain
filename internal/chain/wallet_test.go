@@ -922,3 +922,25 @@ if info.Mode().Perm() != 0600 {
 		t.Fatal("wallet was not replaced with the new key pair")
 	}
 }
+func TestLoadEncryptedWalletRejectsInsecurePermissions(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(
+		filename,
+		keyPair,
+		testWalletPassword,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Chmod(filename, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := LoadEncryptedWallet(
+		filename,
+		testWalletPassword,
+	); err == nil {
+		t.Fatal("wallet with insecure permissions was accepted")
+	}
+}
