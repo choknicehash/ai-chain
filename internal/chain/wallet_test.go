@@ -286,7 +286,28 @@ func TestEncryptedWalletRejectsDirectory(t *testing.T) {
 		t.Fatal("wallet loader accepted a directory")
 	}
 }
+func TestSaveEncryptedWalletRejectsMissingDirectory(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
 
+	missingFilename := filepath.Join(
+		filepath.Dir(filename),
+		"missing",
+		"wallet.json",
+	)
+
+	err := SaveEncryptedWallet(
+		missingFilename,
+		keyPair,
+		testWalletPassword,
+	)
+	if err == nil {
+		t.Fatal("saving wallet to a missing directory should fail")
+	}
+
+	if _, err := os.Stat(missingFilename); !os.IsNotExist(err) {
+		t.Fatal("wallet file should not exist")
+	}
+}
 func TestEncryptedWalletRejectsMalformedJSON(t *testing.T) {
 	_, filename := createTestWallet(t)
 
