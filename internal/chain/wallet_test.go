@@ -738,3 +738,65 @@ func TestSaveEncryptedWalletPreservesExistingFileOnFailure(t *testing.T) {
 		t.Fatal("existing wallet file changed after failed save")
 	}
 }
+func TestSaveEncryptedWalletWithoutReplacement(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
+
+	if err := saveEncryptedWallet(
+		filename,
+		keyPair,
+		testWalletPassword,
+		true,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	otherKeyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = saveEncryptedWallet(
+		filename,
+		otherKeyPair,
+		testWalletPassword,
+		true,
+	)
+	if err == nil {
+		t.Fatal("existing wallet should not be replaced")
+	}
+
+	loaded, err := LoadEncryptedWallet(filename, testWalletPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(loaded.PublicKey) != string(keyPair.PublicKey) {
+		t.Fatal("original wallet was unexpectedly replaced")
+	}
+}
+
+func TestSaveEncryptedWalletReplacesExistingWallet(t *testing.T) {
+	firstKeyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(filename, firstKeyPair, testWalletPassword); err != nil {
+		t.Fatal(err)
+	}
+
+	secondKeyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := SaveEncryptedWallet(filename, secondKeyPair, testWalletPassword); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, err := LoadEncryptedWallet(filename, testWalletPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(loaded.PublicKey) != string(secondKeyPair.PublicKey) {
+		t.Fatal("wallet was not replaced with the new key pair")
+	}
+}
