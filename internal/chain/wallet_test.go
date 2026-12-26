@@ -798,3 +798,33 @@ func TestSaveEncryptedWalletPreservesExistingFileOnFailure(t *testing.T) {
 		t.Fatal("existing wallet file changed after failed save")
 	}
 }
+func TestSaveEncryptedWalletPreservesExistingFileOnFailure(t *testing.T) {
+	keyPair, filename := createTestWallet(t)
+
+	if err := SaveEncryptedWallet(filename, keyPair, testWalletPassword); err != nil {
+		t.Fatal(err)
+	}
+
+	before, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Use a directory as the destination to force replacement failure.
+	if err := os.Mkdir(filename+".tmp", 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := SaveEncryptedWallet(filename+".tmp", keyPair, testWalletPassword); err == nil {
+		t.Fatal("saving over a directory should fail")
+	}
+
+	after, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !bytes.Equal(before, after) {
+		t.Fatal("existing wallet file changed after failed save")
+	}
+}
