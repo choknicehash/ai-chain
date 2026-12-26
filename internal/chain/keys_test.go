@@ -292,3 +292,11 @@ func TestGenerateKeyPairPublicKeyMatchesPrivateKey(t *testing.T) {
 		t.Fatal("public key does not match private key")
 	}
 }
+func TestSignRejectsNilKeyPair(t *testing.T) {
+	var keyPair *KeyPair
+
+	_, err := keyPair.Sign([]byte("AI Chain security test"))
+	if err == nil {
+		t.Fatal("nil key pair should be rejected")
+	}
+}
