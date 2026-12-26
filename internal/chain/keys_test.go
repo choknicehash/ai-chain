@@ -107,3 +107,17 @@ func TestVerifySignatureRejectsInvalidInput(t *testing.T) {
 		t.Fatal("unexpected byte comparison")
 	}
 }
+func TestVerifySignatureRejectsWrongSignatureLength(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain security test")
+
+	signature := make([]byte, ed25519.SignatureSize-1)
+
+	if VerifySignature(keyPair.PublicKey, message, signature) {
+		t.Fatal("signature with incorrect length should be rejected")
+	}
+}
