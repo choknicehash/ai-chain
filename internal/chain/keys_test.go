@@ -300,3 +300,11 @@ func TestSignRejectsNilKeyPair(t *testing.T) {
 		t.Fatal("nil key pair should be rejected")
 	}
 }
+func TestSignRejectsNilPrivateKey(t *testing.T) {
+	keyPair := &KeyPair{}
+
+	_, err := keyPair.Sign([]byte("AI Chain security test"))
+	if err == nil {
+		t.Fatal("nil private key should be rejected")
+	}
+}
