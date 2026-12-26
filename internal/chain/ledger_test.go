@@ -168,3 +168,29 @@ func TestCalculateBalancesRejectsTamperedStoredTransaction(t *testing.T) {
 		t.Fatal("expected invalid signature to be rejected")
 	}
 }
+
+func TestApplyTransactionRejectsBalanceOverflow(t *testing.T) {
+	aliceKey, alice := newTestWallet(t)
+	_, bob := newTestWallet(t)
+
+	tx := signedTestTx(t, aliceKey, bob, 1)
+
+	balances := map[string]uint64{
+		alice: 1,
+		bob:   ^uint64(0),
+	}
+	nonces := map[string]uint64{}
+
+	err := applyTransaction(tx, balances, nonces, DefaultChainID)
+	if err == nil {
+		t.Fatal("expected balance overflow to be rejected")
+	}
+
+	if balances[alice] != 1 || balances[bob] != ^uint64(0) {
+		t.Fatal("balances changed after overflow was rejected")
+	}
+
+	if nonces[alice] != 0 {
+		t.Fatal("nonce changed after overflow was rejected")
+	}
+}
