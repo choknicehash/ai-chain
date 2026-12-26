@@ -807,7 +807,14 @@ func TestSaveEncryptedWalletReplacesExistingWallet(t *testing.T) {
 	if err := SaveEncryptedWallet(filename, secondKeyPair, testWalletPassword); err != nil {
 		t.Fatal(err)
 	}
+info, err := os.Stat(filename)
+if err != nil {
+	t.Fatal(err)
+}
 
+if info.Mode().Perm() != 0600 {
+	t.Fatalf("replaced wallet permissions = %o, want 600", info.Mode().Perm())
+}
 	loaded, err := LoadEncryptedWallet(filename, testWalletPassword)
 	if err != nil {
 		t.Fatal(err)
