@@ -370,3 +370,21 @@ func TestSignIsDeterministic(t *testing.T) {
 		t.Fatal("same key and message should produce the same signature")
 	}
 }
+func TestVerifySignatureRejectsModifiedMessage(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	original := []byte("AI Chain original message")
+	modified := []byte("AI Chain modified message")
+
+	signature, err := keyPair.Sign(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if VerifySignature(keyPair.PublicKey, modified, signature) {
+		t.Fatal("signature should be rejected for modified message")
+	}
+}
