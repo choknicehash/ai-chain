@@ -258,3 +258,22 @@ func TestAddressFromPublicKeyMatchesSHA256(t *testing.T) {
 		t.Fatal("address does not match SHA-256 public key hash")
 	}
 }
+func TestGenerateKeyPairProducesUniqueKeys(t *testing.T) {
+	first, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if bytes.Equal(first.PublicKey, second.PublicKey) {
+		t.Fatal("generated public keys should be different")
+	}
+
+	if bytes.Equal(first.PrivateKey, second.PrivateKey) {
+		t.Fatal("generated private keys should be different")
+	}
+}
