@@ -429,3 +429,15 @@ func TestVerifySignatureRejectsTamperedSignature(t *testing.T) {
 		t.Fatal("tampered signature should be rejected")
 	}
 }
+func TestVerifySignatureRejectsNilSignature(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain nil signature test")
+
+	if VerifySignature(keyPair.PublicKey, message, nil) {
+		t.Fatal("nil signature should be rejected")
+	}
+}
