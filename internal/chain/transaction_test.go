@@ -353,3 +353,19 @@ func TestTransactionRejectsSelfTransferWhenSigning(t *testing.T) {
 		t.Fatal("transaction changed after self-transfer was rejected")
 	}
 }
+func TestTransactionRejectsNilKeyPair(t *testing.T) {
+	_, recipient := newTestWallet(t)
+
+	tx := Transaction{
+		To:     recipient,
+		Amount: 100,
+	}
+
+	if err := tx.Sign(nil); err == nil {
+		t.Fatal("nil key pair should be rejected")
+	}
+
+	if tx.From != "" || len(tx.PublicKey) != 0 || len(tx.Signature) != 0 {
+		t.Fatal("transaction changed after nil key pair was rejected")
+	}
+}
