@@ -194,3 +194,47 @@ func TestApplyTransactionRejectsBalanceOverflow(t *testing.T) {
 		t.Fatal("nonce changed after overflow was rejected")
 	}
 }
+func TestApplyTransactionRejectsNonceOverflow(t *testing.T) {
+    keyPair, err := GenerateKeyPair()
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    _, receiver := newTestWallet(t)
+
+    sender, err := AddressFromPublicKey(keyPair.PublicKey)
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    tx := Transaction{
+        To:     receiver,
+        Amount: 1,
+        Nonce:  ^uint64(0),
+    }
+
+    if err := tx.Sign(keyPair); err != nil {
+        t.Fatal(err)
+    }
+
+    balances := map[string]uint64{
+        sender:   10,
+        receiver: 0,
+    }
+    nonces := map[string]uint64{
+        sender: ^uint64(0),
+    }
+
+    err = applyTransaction(tx, balances, nonces, DefaultChainID)
+    if err == nil {
+        t.Fatal("expected nonce overflow to be rejected")
+    }
+
+    if balances[sender] != 10 || balances[receiver] != 0 {
+        t.Fatal("balances changed after nonce overflow was rejected")
+    }
+
+    if nonces[sender] != ^uint64(0) {
+        t.Fatal("nonce changed after overflow was rejected")
+    }
+}
