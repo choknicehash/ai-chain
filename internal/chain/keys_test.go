@@ -157,3 +157,10 @@ func TestSignAndVerifyEmptyMessage(t *testing.T) {
 		t.Fatal("valid signature for empty message was rejected")
 	}
 }
+func TestAddressFromPublicKeyRejectsInvalidLength(t *testing.T) {
+	invalidPublicKey := ed25519.PublicKey([]byte("invalid"))
+
+	if _, err := AddressFromPublicKey(invalidPublicKey); err == nil {
+		t.Fatal("invalid public key length should be rejected")
+	}
+}
