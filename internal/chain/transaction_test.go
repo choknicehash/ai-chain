@@ -292,3 +292,12 @@ func TestTransactionRejectsInvalidChainID(t *testing.T) {
 		t.Fatal("transaction with invalid chain ID should be rejected")
 	}
 }
+func TestTransactionRejectsTooLongChainID(t *testing.T) {
+	tx, _ := createSignedTestTransaction(t)
+
+	chainID := strings.Repeat("a", 129)
+
+	if err := tx.VerifyAuthorizationForChain(chainID); err == nil {
+		t.Fatal("transaction with too long chain ID should be rejected")
+	}
+}
