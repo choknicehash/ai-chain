@@ -388,3 +388,25 @@ func TestVerifySignatureRejectsModifiedMessage(t *testing.T) {
 		t.Fatal("signature should be rejected for modified message")
 	}
 }
+func TestVerifySignatureRejectsDifferentPublicKey(t *testing.T) {
+	alice, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bob, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain ownership verification")
+
+	signature, err := alice.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if VerifySignature(bob.PublicKey, message, signature) {
+		t.Fatal("signature should not verify with another public key")
+	}
+}
