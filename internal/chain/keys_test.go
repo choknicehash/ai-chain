@@ -164,3 +164,8 @@ func TestAddressFromPublicKeyRejectsInvalidLength(t *testing.T) {
 		t.Fatal("invalid public key length should be rejected")
 	}
 }
+func TestAddressFromPublicKeyRejectsNil(t *testing.T) {
+	if _, err := AddressFromPublicKey(nil); err == nil {
+		t.Fatal("nil public key should be rejected")
+	}
+}
