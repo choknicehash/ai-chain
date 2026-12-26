@@ -536,3 +536,22 @@ func TestVerifySignatureRejectsChangedEmptyMessage(t *testing.T) {
 		t.Fatal("signature for empty message should reject changed message")
 	}
 }
+func TestVerifySignatureRejectsRandomPublicKey(t *testing.T) {
+	keyPair, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := []byte("AI Chain random public key test")
+
+	signature, err := keyPair.Sign(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	randomPublicKey := make(ed25519.PublicKey, ed25519.PublicKeySize)
+
+	if VerifySignature(randomPublicKey, message, signature) {
+		t.Fatal("random public key should be rejected")
+	}
+}
