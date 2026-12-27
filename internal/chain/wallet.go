@@ -266,8 +266,7 @@ func saveEncryptedWallet(
 	if err := tempFile.Close(); err != nil {
 		return fmt.Errorf("close wallet: %w", err)
 	}
-
-		if noReplace {
+	if noReplace {
 		if err := os.Link(tempName, filename); err != nil {
 			if os.IsExist(err) {
 				return fmt.Errorf("wallet file already exists")
