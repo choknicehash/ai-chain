@@ -301,9 +301,9 @@ func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
 	if !infoBefore.Mode().IsRegular() {
 		return nil, fmt.Errorf("wallet path must be a regular file")
 	}
-	if infoBefore.Mode().Perm()&0077 != 0 {
-	return nil, fmt.Errorf("wallet file permissions are too permissive")
-}
+		if infoBefore.Mode().Perm()&0077 != 0 {
+		return nil, fmt.Errorf("wallet file permissions are too permissive")
+	}
 	if infoBefore.Size() > walletMaxFileSize {
 		return nil, fmt.Errorf("wallet file exceeds maximum size")
 	}
@@ -319,12 +319,11 @@ func LoadEncryptedWallet(filename, password string) (*KeyPair, error) {
 		return nil, fmt.Errorf("inspect opened wallet: %w", err)
 	}
 	if !infoAfter.Mode().IsRegular() || !os.SameFile(infoBefore, infoAfter) {
-	return nil, fmt.Errorf("wallet file changed during inspection")
-}
-
-if infoAfter.Mode().Perm()&0077 != 0 {
-	return nil, fmt.Errorf("wallet file permissions changed during inspection")
-}
+		return nil, fmt.Errorf("wallet file changed during inspection")
+	}	
+	if infoAfter.Mode().Perm()&0077 != 0 {
+		return nil, fmt.Errorf("wallet file permissions changed during inspection")
+	}
 	data, err := io.ReadAll(io.LimitReader(file, walletMaxFileSize+1))
 	if err != nil {
 		return nil, fmt.Errorf("read wallet: %w", err)
